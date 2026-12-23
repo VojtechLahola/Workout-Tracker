@@ -238,3 +238,74 @@ it('denies everything else', async () => {
   await assertFails(setDoc(doc(as('ann'), 'other/x'), { a: 1 }))
   await assertFails(setDoc(doc(as('ann'), 'users/ann/other/x'), { a: 1 }))
 })
+
+describe('admins', () => {
+  const block = (by: string) => ({ by, createdAt: 1 })
+  const rename = (db: Firestore, uid: string, from: string, to: string, name = to) => {
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'usernames', to), { uid })
+    batch.delete(doc(db, 'usernames', from))
+    batch.update(doc(db, 'profiles', uid), { name, username: to })
+    return batch.commit()
+  }
+  beforeEach(() => env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore
+    await setDoc(doc(db, 'admins', 'ann'), {})
+    await setDoc(doc(db, 'admins', 'eve'), {})
+  }))
+
+  it('are never made by the site', async () => {
+    await assertFails(setDoc(doc(as('dan'), 'admins', 'dan'), {}))
+    await assertFails(setDoc(doc(as('ann'), 'admins', 'dan'), {}))
+    await assertFails(getDoc(doc(as('dan'), 'admins', 'ann')))
+    await assertSucceeds(getDoc(doc(as('dan'), 'admins', 'dan')))
+  })
+  it('see everyone, others do not', async () => {
+    await assertSucceeds(getDocs(collection(as('ann'), 'profiles')))
+    await assertSucceeds(getDocs(collection(as('ann'), 'blocks')))
+    await assertFails(getDocs(collection(as('dan'), 'profiles')))
+    await assertFails(getDocs(collection(as('dan'), 'blocks')))
+  })
+  it('do not see private data', async () => {
+    await assertFails(getDoc(doc(as('ann'), 'users', 'dan')))
+    await assertFails(getDocs(collection(as('ann'), 'users', 'dan', 'logs')))
+  })
+  it('rename people, others do not', async () => {
+    await assertFails(rename(as('cat'), 'dan', 'dan_1', 'daniel'))
+    await assertSucceeds(rename(as('ann'), 'dan', 'dan_1', 'daniel'))
+    await assertSucceeds(updateDoc(doc(as('ann'), 'profiles', 'dan'), { name: 'Daniel' }))
+    await assertFails(rename(as('ann'), 'dan', 'daniel', 'ben_1'))
+    await assertFails(updateDoc(doc(as('ann'), 'profiles', 'dan'), { share: false }))
+    await assertFails(updateDoc(doc(as('ann'), 'profiles', 'dan'), { username: 'other' }))
+    await assertFails(deleteDoc(doc(as('ann'), 'usernames', 'ben_1')))
+  })
+  it('block people, but not each other', async () => {
+    await assertFails(setDoc(doc(as('cat'), 'blocks', 'dan'), block('cat')))
+    await assertFails(setDoc(doc(as('ann'), 'blocks', 'eve'), block('ann')))
+    await assertFails(setDoc(doc(as('ann'), 'blocks', 'ann'), block('ann')))
+    await assertSucceeds(setDoc(doc(as('ann'), 'blocks', 'ben'), block('ann')))
+    const ben = as('ben')
+    await assertSucceeds(getDoc(doc(ben, 'blocks', 'ben')))
+    await assertFails(setDoc(doc(ben, 'users', 'ben', 'logs', '2026-12-02'), log('2026-12-02')))
+    await assertFails(updateDoc(doc(ben, 'profiles', 'ben'), { name: 'B' }))
+    await assertFails(getDoc(doc(ben, 'profiles', 'ann')))
+    await assertFails(getDocs(collection(ben, 'users', 'ann', 'logs')))
+    await assertFails(deleteDoc(doc(ben, 'blocks', 'ben')))
+    await assertSucceeds(getDocs(collection(ben, 'users', 'ben', 'logs')))
+    await assertSucceeds(deleteDoc(doc(ben, 'users', 'ben', 'logs', '2026-12-01')))
+    await assertSucceeds(deleteDoc(doc(as('ann'), 'blocks', 'ben')))
+    await assertSucceeds(updateDoc(doc(ben, 'profiles', 'ben'), { name: 'B' }))
+  })
+})
+
+describe('offensive names', () => {
+  it.each(['fuck_you', 'sh1t', 'k0k0t_1', 'nazi_88'])('refuses the username %s', async (username) => {
+    await assertFails(signUp(as('new'), 'new', username, { ...profile(username), name: 'New' }))
+  })
+  it.each(['Big Shit', 'F.U.C.K', 'čurák', 'Adolf Hitler'])('refuses the name %s', async (name) => {
+    await assertFails(updateDoc(doc(as('dan'), 'profiles', 'dan'), { name }))
+  })
+  it.each(['Nazir', 'Takeshita', 'Vojtěch Novák', 'Dick', 'Picasso'])('allows the name %s', async (name) => {
+    await assertSucceeds(updateDoc(doc(as('dan'), 'profiles', 'dan'), { name }))
+  })
+})
