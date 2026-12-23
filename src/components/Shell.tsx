@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
+import { Icon } from './Icon'
 
 const TABS = [['schedule', 'Schedule'], ['workouts', 'Workouts'], ['progress', 'Progress'], ['friends', 'Friends'], ['profile', 'Profile']] as const
 /** Pages without a tab of their own light up the tab they belong to. */
@@ -20,8 +21,8 @@ export function Shell() {
     <>
       <header className="nav">
         <div>
-          <Link className="brand" to="/schedule">Nextload</Link>
-          <nav aria-label="Main">{TABS.map(([to, name]) => <Link key={to} to={`/${to}`} aria-current={to === tab ? 'page' : undefined}>{name}</Link>)}</nav>
+          <Link className="brand" to="/schedule"><Icon name="brand" />Nextload</Link>
+          <nav aria-label="Main">{TABS.map(([to, name]) => <Link key={to} to={`/${to}`} aria-current={to === tab ? 'page' : undefined}><Icon name={to} />{name}</Link>)}</nav>
         </div>
       </header>
       <main className="page">

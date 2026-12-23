@@ -1,14 +1,14 @@
 /* Colors: every theme sets the same names. Always use these, never fixed colors. */
-:root { color-scheme: dark; --bg: #0F1726; --card: #182235; --soft: #243149; --line: #2E3C57; --edge: #7C8BA6; --ink: #EEF2F9; --muted: #A3B0C8; --accent: #6BA4FF; --on: #0B1424; --bad: #FF9A8F }
+:root { color-scheme: dark; --frame: transparent; --tabbar: 0px; --bg: #0F1726; --card: #182338; --soft: #253350; --line: #293752; --edge: #7C8BA6; --ink: #EEF2F9; --muted: #A3B0C8; --accent: #6BA4FF; --on: #0B1424; --bad: #FF9A8F }
 :root[data-theme=graphite] { --bg: #191A1D; --card: #232529; --soft: #303339; --line: #3D4149; --edge: #868C98; --ink: #F1F2F4; --muted: #ADB2BC; --accent: #F0B84A; --on: #1F1604 }
 :root[data-theme=forest] { --bg: #10201C; --card: #182C27; --soft: #24403A; --line: #2F4F47; --edge: #779C91; --ink: #EDF5F2; --muted: #A2BBB3; --accent: #5FD0A0; --on: #06221A }
-:root[data-theme=light] { color-scheme: light; --bg: #F5F7FA; --card: #FFFFFF; --soft: #E9EDF4; --line: #DFE4EC; --edge: #7A879E; --ink: #14213A; --muted: #5A6780; --accent: #2456D6; --on: #FFFFFF; --bad: #B3261E }
+:root[data-theme=light] { color-scheme: light; --frame: var(--line); --bg: #F5F7FA; --card: #FFFFFF; --soft: #E9EDF4; --line: #DFE4EC; --edge: #7A879E; --ink: #14213A; --muted: #5A6780; --accent: #2456D6; --on: #FFFFFF; --bad: #B3261E }
 
 * { box-sizing: border-box; min-width: 0 }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Hanken Grotesk", system-ui, sans-serif; overflow-x: clip }
 h1, h2, h3, p, ul, ol { margin: 0 }
-h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -.02em }
-h2 { font-size: clamp(24px, 3vw, 30px); line-height: 1.15; letter-spacing: -.015em }
+h1 { font-size: clamp(30px, 4vw, 42px); line-height: 1.08; letter-spacing: -.03em }
+h2 { font-size: clamp(20px, 2.4vw, 24px); line-height: 1.2; letter-spacing: -.015em }
 h3 { font-size: 18px; font-weight: 600; line-height: 1.3 }
 h1, h2, h3, p, b { overflow-wrap: anywhere }
 button, select, input { font: inherit; color: inherit }
@@ -22,6 +22,8 @@ h1:focus { outline: none }
 .muted { color: var(--muted) }
 .accent { color: var(--accent); font-weight: 600 }
 .small { font-size: 14px }
+/* Digits of one width, so numbers line up and do not jump when they change. */
+.num { font-variant-numeric: tabular-nums; letter-spacing: -.02em }
 .error { color: var(--bad); font-weight: 600 }
 
 /* Layout */
@@ -30,39 +32,59 @@ h1:focus { outline: none }
 .row { display: flex; align-items: center; gap: 12px }
 .wrap { flex-wrap: wrap }
 .grow { flex: 1 }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px }
+.card { background: var(--card); border: 1px solid var(--frame); border-radius: 20px; padding: 28px }
+/* Title of a page, with a way back above it and a line of text below it */
+.head { display: grid; justify-items: start; gap: 8px }
+/* A list of rows in one card. The whole row is the link. */
+.rows { list-style: none; padding: 6px; background: var(--card); border: 1px solid var(--frame); border-radius: 20px }
+.rows > li + li { border-top: 1px solid var(--line) }
+.rows > li > a { display: grid; align-items: center; gap: 16px; padding: 12px; border-radius: 14px; text-decoration: none }
+.rows > li > a:hover { background: var(--soft) }
 /* Main column with a side column. One column on small screens. */
 .two { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start }
 .halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px; align-items: start }
 /* A label and a value on one line */
 .kv { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 12px 0 }
 
+/* How far along something is: <div className="meter"><i style={{ width: '40%' }} /></div> */
+.meter { height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden }
+.meter i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .3s }
+/* A small label. A chip that is a button turns on and off. */
+.chip { display: inline-flex; align-items: center; border: 0; border-radius: 99px; background: var(--soft); padding: 3px 12px; font-size: 14px; font-weight: 600 }
+button.chip { min-height: 44px; padding: 0 16px; font-size: 15px }
+.chip[aria-pressed=true], .chip.on { background: var(--accent); color: var(--on) }
+
 /* Buttons. The same classes work on links. */
-.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; text-align: center; border: 0; border-radius: 10px; min-height: 46px; padding: 8px 20px; text-decoration: none; line-height: 1.25 }
+.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; text-align: center; border: 0; border-radius: 12px; min-height: 48px; padding: 8px 20px; text-decoration: none; line-height: 1.25 }
+:is(.primary, .secondary, .square, .chip) { transition: transform .1s, filter .15s }
+:is(.primary, .secondary, .square):not(:disabled):hover { filter: brightness(1.1) }
+:is(.primary, .secondary, .square, button.chip):not(:disabled):active { transform: scale(.97) }
 .primary { background: var(--accent); color: var(--on); font-weight: 700 }
 .secondary { background: var(--soft); font-weight: 600 }
 .link { background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); font-weight: 600; text-align: left; text-decoration: none }
 .link:hover { text-decoration: underline }
-.square { background: var(--soft); border: 0; border-radius: 10px; width: 44px; height: 44px; flex: none; display: grid; place-items: center; font-size: 20px; line-height: 1; text-decoration: none }
+.square { background: var(--soft); border: 0; border-radius: 12px; width: 44px; height: 44px; flex: none; display: grid; place-items: center; font-size: 20px; line-height: 1; text-decoration: none }
 .square svg { width: 20px }
 :is(.primary, .secondary, .square, .link):disabled { opacity: .4; cursor: default }
 
 /* Forms */
 .field { display: block; font-weight: 600; font-size: 15px }
-.field input { display: block; width: 100%; height: 48px; margin-top: 6px; background: var(--bg); border: 1px solid var(--edge); border-radius: 10px; padding: 0 14px; font-weight: 400; font-size: 16px }
+.field input { display: block; width: 100%; height: 48px; margin-top: 6px; background: var(--bg); border: 1px solid var(--edge); border-radius: 12px; padding: 0 14px; font-weight: 400; font-size: 16px }
 .field .hint { display: block; margin-top: 6px; font-weight: 400; font-size: 14px; color: var(--muted) }
-select { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; height: 46px; padding: 0 12px; font-weight: 600; max-width: 100% }
+select { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; height: 46px; padding: 0 12px; font-weight: 600; max-width: 100% }
 
-.picture { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: contain; background: var(--soft); border-radius: 10px }
+.picture { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: contain; background: var(--soft); border-radius: 12px }
 .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-weight: 700; flex: none }
 
-.nav { background: var(--card); border-bottom: 1px solid var(--line) }
-.nav > div { max-width: 1040px; margin: auto; padding: 0 20px; min-height: 68px; display: flex; align-items: center; gap: 4px }
-.nav .brand { font-size: 19px; font-weight: 700; margin-right: auto; text-decoration: none; display: flex; align-items: center; min-height: 44px }
+.nav { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5 }
+.nav > div { max-width: 1040px; margin: auto; padding: 0 20px; min-height: 64px; display: flex; align-items: center }
+.brand { font-size: 19px; font-weight: 700; letter-spacing: -.02em; margin-right: auto; text-decoration: none; display: flex; align-items: center; gap: 10px; min-height: 44px }
+.brand svg { width: 26px; color: var(--accent) }
 .nav nav { display: flex; gap: 4px }
-.nav nav a { display: grid; place-items: center; border-radius: 8px; padding: 0 14px; height: 44px; color: var(--muted); font-size: 15px; text-decoration: none }
+.nav nav a { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 0 14px; height: 44px; color: var(--muted); font-size: 15px; font-weight: 600; text-decoration: none }
 .nav nav a:hover { color: var(--ink) }
-.nav nav a[aria-current=page] { background: var(--soft); color: var(--ink); font-weight: 600 }
+.nav nav a[aria-current=page] { background: var(--soft); color: var(--ink) }
+.nav nav a[aria-current=page] svg { color: var(--accent) }
 .footer { color: var(--muted); font-size: 14px }
 .footer a { color: var(--ink) }
 .centered { min-height: 60vh; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; padding: 20px }
@@ -71,9 +93,14 @@ select { background: var(--soft); border: 1px solid var(--line); border-radius: 
 @media (max-width: 640px) {
   .page { padding: 24px 16px 56px; gap: 20px }
   .card { padding: 18px 16px }
-  .nav > div { padding: 8px 10px; flex-wrap: wrap }
-  .nav .brand { width: 100%; padding: 0 6px }
-  .nav nav { width: 100%; gap: 0 }
-  .nav nav a { padding: 0 6px; font-size: 14px; flex: auto }
+  /* The tabs move to the bottom, within reach of a thumb. Anything else that sticks to the bottom starts above --tabbar. */
+  :root { --tabbar: calc(64px + env(safe-area-inset-bottom)) }
+  .nav { position: static; background: none; border: 0 }
+  .nav > div { padding: 0 16px; min-height: 52px }
+  .page { padding-top: 12px; padding-bottom: calc(40px + var(--tabbar)) }
+  .nav nav { position: fixed; inset: auto 0 0; z-index: 10; height: var(--tabbar); padding: 0 6px env(safe-area-inset-bottom); gap: 0; background: var(--card); border-top: 1px solid var(--line) }
+  .nav nav a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; height: 100%; padding: 0; font-size: 12px }
+  .nav nav a[aria-current=page] { background: none }
+  .nav nav svg { width: 24px }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important } }
