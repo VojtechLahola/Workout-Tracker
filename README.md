@@ -28,6 +28,15 @@ npm run test:rules  # security rules and accounts, against the Firebase emulator
 npm run build       # finished site in dist/
 ```
 
+## Admins
+
+Admins get a "Manage people" button on their profile, where they can find people, rename them, and block or unblock them.
+They can't see anyone's workouts. The site can't make anyone an admin: open Firestore in the Firebase console and add an
+empty document to the collection `admins`, with the person's user ID (Authentication, Users) as the document ID.
+
+Offensive names are refused when signing up and when changing a name. The word list is in [`src/lib/names.ts`](src/lib/names.ts)
+and in `firestore.rules`.
+
 ## How it is built
 
 React, TypeScript and Vite, with plain CSS. Firebase handles accounts (Authentication) and saved data (Firestore).
