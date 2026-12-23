@@ -1,45 +1,57 @@
+import { useState } from 'react'
+import { Picture } from '../../components/Picture'
 import { useAction } from '../../components/useAction'
 import { useApp } from '../../data/app'
-import { emptyLog, isDone } from '../../lib/progression'
-import type { Workout, WorkoutLog } from '../../types'
-import { More } from './More'
+import { plural } from '../../lib/format'
+import type { Workout } from '../../types'
+import { aboutTime, chooseToday, isStarted } from './day'
+import css from './OtherWorkout.module.css'
 
-/** The most exercises firestore.rules allows in one log. */
-const MAX_ITEMS = 40
+const SHOWN = 4
 
-const started = (log: WorkoutLog | undefined): log is WorkoutLog => !!log && Object.values(log.entries).some((e) => e.sets.some((s) => s.done))
-const missingFrom = (log: WorkoutLog, workout: Workout) => workout.items.filter((i) => !log.items.some((x) => x.exerciseId === i.exerciseId))
-
-/** Adds the exercises that are not in the log yet. Everything already in the log stays. */
-function addTo(log: WorkoutLog, workout: Workout): WorkoutLog {
-  const name = `${log.name} and ${workout.name}`
-  return { ...log, name: name.length <= 60 ? name : log.name, items: [...log.items, ...missingFrom(log, workout)] }
+/** Saves a workout as today's workout. Finished sets are never thrown away: then the exercises are added. */
+export function useDoToday(onChosen: () => void) {
+  const { uid, backend, plan, today, logFor } = useApp()
+  const save = useAction()
+  const log = logFor(today)
+  const logWith = (workout: Workout) => chooseToday(workout, plan.days.get(today), log, today)
+  return {
+    /** True when today is already started. */
+    adding: isStarted(log),
+    possible: (workout: Workout) => logWith(workout) !== null,
+    choose: async (workout: Workout) => {
+      const next = logWith(workout)
+      if (next && await save.run(() => backend.saveLog(uid, next))) onChosen()
+    },
+    busy: save.busy,
+    error: save.error,
+  }
 }
 
-/** Lets the user do another saved workout today. Finished sets are never thrown away. */
-export function OtherWorkout({ onChosen }: { onChosen: () => void }) {
-  const { uid, backend, workouts, plan, today, logFor } = useApp()
-  const save = useAction()
-  const day = plan.days.get(today)
-  const log = logFor(today)
-  const add = started(log)
-  const fits = (log: WorkoutLog, extra: number) => extra > 0 && log.items.length + extra <= MAX_ITEMS
-  const options = workouts.filter((w) => (add ? fits(log, missingFrom(log, w).length) : w.items.length > 0 && w.id !== day?.workoutId))
-  if (!options.length) return null
-
-  const choose = async (workout: Workout) => {
-    if (await save.run(() => backend.saveLog(uid, add ? addTo(log, workout) : emptyLog(today, workout)))) onChosen()
-  }
-  const allDone = !!log && log.items.every((i) => isDone(log.entries[i.exerciseId]))
+/** The user's workouts, each with a button to do it today. `first` is the id of the most likely one. */
+export function OtherWorkout({ first, onChosen }: { first?: string | undefined; onChosen: () => void }) {
+  const { workouts } = useApp()
+  const { adding, possible, choose, busy, error } = useDoToday(onChosen)
+  const [all, setAll] = useState(false)
+  const options = workouts.filter(possible).sort((a, b) => Number(b.id === first) - Number(a.id === first))
   return (
-    <More key={`${day?.workoutId}-${options.length}`} title={!day ? 'Work out today anyway' : allDone ? 'Do more today' : 'Do another workout today'}>
-      <p className="muted">
-        {add ? 'The exercises are added to today, and the sets you finished stay.' : day ? `This replaces ${day.name}, only for today.` : 'Only for today.'} Your weekly plan does not change.
-      </p>
-      <div className="row wrap" style={{ marginTop: 12 }}>
-        {options.map((w) => <button key={w.id} className="secondary" onClick={() => choose(w)}>{add ? `Add ${w.name}` : w.name}</button>)}
-      </div>
-      {save.error && <p className="error" role="alert">{save.error}</p>}
-    </More>
+    <>
+      <ul className={css.options}>
+        {(all ? options : options.slice(0, SHOWN)).map((w) => (
+          <li key={w.id}>
+            <button disabled={busy} onClick={() => choose(w)}>
+              <Picture id={w.items[0]!.exerciseId} />
+              <span>
+                <b>{w.name}</b>
+                <span className="muted small">{plural(w.items.length, 'exercise')}, {aboutTime(w.items.reduce((n, i) => n + i.sets, 0), w.items.length)}</span>
+              </span>
+              <span className="accent">{adding ? 'Add' : 'Do today'}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!all && options.length > SHOWN && <button className="link" onClick={() => setAll(true)}>Show all {options.length} workouts</button>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </>
   )
 }

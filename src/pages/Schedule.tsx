@@ -1,39 +1,50 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Picture } from '../components/Picture'
-import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
-import { WEEKDAYS, addDays, dayMonth, isDateKey, longDate, mondayOf, relativeDate, weekdayIndex } from '../lib/dates'
+import { WEEKDAYS, addDays, dayMonth, isDateKey, mondayOf } from '../lib/dates'
 import { kg, setsLabel } from '../lib/format'
 import { PLAN_DAYS, type PlannedDay, type PlannedExercise } from '../lib/progression'
 import type { DateKey } from '../types'
-import { OtherWorkout } from './schedule/OtherWorkout'
+import { DayPanel } from './schedule/DayPanel'
 import { isFirstTime, weightOn } from './schedule/reason'
+import { WeekPlan } from './schedule/WeekPlan'
 import css from './Schedule.module.css'
 
 export default function Schedule() {
   const { date } = useParams()
   const { plan, today, logs, workouts } = useApp()
+  const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
 
   const firstWeek = mondayOf(logs[0] && logs[0].date < today ? logs[0].date : today)
   const lastDay = addDays(today, PLAN_DAYS - 1)
-  const selected = isDateKey(date) && date >= firstWeek && date <= lastDay ? date : (plan.nextDay()?.date ?? today)
+  const selected = isDateKey(date) && date >= firstWeek && date <= lastDay ? date : today
   const day = plan.days.get(selected)
+  // The panel of today can still have to open, so the focus moves once it is there.
+  const focusToday = useRef(false)
+  const showToday = () => {
+    focusToday.current = true
+    navigate(`/schedule/${today}`)
+  }
+  useEffect(() => {
+    if (!focusToday.current || selected !== today) return
+    focusToday.current = false
+    heading.current?.focus()
+  })
 
   if (!workouts.length && !logs.length) return <><h1>Schedule</h1><FirstWorkout /></>
   return (
     <>
       <WeekPicker selected={selected} firstWeek={firstWeek} lastDay={lastDay} />
-      <section className="card">
-        <h2 ref={heading} tabIndex={-1} style={{ outline: 'none' }}>
-          {selected === today ? 'Today' : longDate(selected)}{day ? `: ${day.name}` : selected >= today ? ': rest' : ''}
-        </h2>
-        <DaySummary date={selected} day={day} />
-        {day && <ul className={css.list}>{day.exercises.map((e) => <ExerciseRow key={e.exerciseId} day={day} planned={e} />)}</ul>}
-        {selected === today && <div className={css.more}><OtherWorkout onChosen={() => heading.current?.focus()} /></div>}
-      </section>
+      {(workouts.length > 0 || day || selected < today) && <DayPanel key={selected} date={selected} heading={heading} onChosen={showToday} />}
+      {day && (
+        <section>
+          <h2 className={css.title}>Exercises</h2>
+          <ul className="rows">{day.exercises.map((e) => <ExerciseRow key={e.exerciseId} day={day} planned={e} />)}</ul>
+        </section>
+      )}
       {workouts.length ? <WeekPlan /> : <FirstWorkout />}
     </>
   )
@@ -60,6 +71,7 @@ function WeekPicker({ selected, firstWeek, lastDay }: { selected: DateKey; first
           <h1>Schedule</h1>
           <p className="muted">{monday === thisWeek ? 'This week, ' : ''}{dayMonth(monday)} to {dayMonth(addDays(monday, 6))}</p>
         </div>
+        {monday !== thisWeek && <button className={`secondary ${css.today}`} onClick={() => navigate(`/schedule/${today}`)}>Today</button>}
         {arrow(-1)}
         {arrow(1)}
       </div>
@@ -69,10 +81,11 @@ function WeekPicker({ selected, firstWeek, lastDay }: { selected: DateKey; first
           const day = plan.days.get(date)
           const text = day?.name ?? (date < today ? 'No log' : date > lastDay ? 'Later' : 'Rest')
           return (
-            <button key={name} className={`${css.day} ${day ? '' : css.rest}`} aria-pressed={date === selected} disabled={date > lastDay}
+            <button key={name} className={`${css.day} ${day ? '' : css.rest} ${day?.done ? css.done : ''}`} aria-pressed={date === selected} disabled={date > lastDay}
               aria-label={`${date === today ? 'Today, ' : ''}${name} ${dayMonth(date)}, ${text}${day?.done ? ', done' : ''}`} onClick={() => navigate(`/schedule/${date}`)}>
-              <span>{date === today ? 'Today' : name.slice(0, 3)}</span>
+              <span className={date === today ? 'accent' : ''}>{date === today ? 'Today' : name.slice(0, 3)}</span>
               <strong>{Number(date.slice(8))}</strong>
+              {day && <Icon name={day.done ? 'check' : 'workouts'} />}
               <em>{text}</em>
             </button>
           )
@@ -80,22 +93,6 @@ function WeekPicker({ selected, firstWeek, lastDay }: { selected: DateKey; first
       </div>
     </section>
   )
-}
-
-/** The line under the title of a day. */
-function DaySummary({ date, day }: { date: DateKey; day: PlannedDay | undefined }) {
-  const { plan, today, settings, workout } = useApp()
-  if (day) {
-    const text = day.past
-      ? day.done ? 'Finished. These are the weights you lifted.' : day.exercises.some((e) => e.done) ? 'Partly finished. The exercises marked done show what you lifted.' : 'No exercise was finished on this day.'
-      : day.done ? 'Workout done. Your next weights are updated.'
-      : date === today ? 'Choose an exercise to see its weight and tick off your sets.' : 'Choose an exercise to see why it has this weight.'
-    return <p className="muted">{text}</p>
-  }
-  if (date < today) return <p className="muted">Nothing was logged on this day.</p>
-  const next = plan.nextDay(undefined, date)
-  if (next) return <Link className="link" to={`/schedule/${next.date}`}>Next workout: {next.name}, {relativeDate(next.date, today)}</Link>
-  return <p className="muted">{settings.week.some((id) => id && workout(id)) ? 'This is a rest day.' : 'No workouts are planned. Choose them below.'}</p>
 }
 
 function ExerciseRow({ day, planned }: { day: PlannedDay; planned: PlannedExercise }) {
@@ -124,42 +121,13 @@ function ExerciseRow({ day, planned }: { day: PlannedDay; planned: PlannedExerci
           <p className="muted">{setsLabel(planned.sets, planned.reps, exercise?.unit)}</p>
         </div>
         <div className={css.weight}>
-          {weight ? <b>{kg(weight)} <small>kg</small></b>
+          {weight ? <b className="num">{kg(weight)} <small>kg</small></b>
             : weight === 0 ? <b className={css.words}>Body weight</b>
             : <b className={`${css.words} ${day.past ? 'muted' : 'accent'}`}>{day.date === app.today ? 'Set weight' : 'No weight yet'}</b>}
-          {status && <p className={planned.done || status.startsWith('Up') ? 'accent' : 'muted'}>{status}</p>}
+          {status && <p className={planned.done || status.startsWith('Up') ? 'accent' : 'muted'}>{planned.done && <Icon name="check" />}{status}</p>}
         </div>
       </Link>
     </li>
-  )
-}
-
-function WeekPlan() {
-  const { uid, backend, settings, workouts, today, logFor } = useApp()
-  const save = useAction()
-  const setDay = (index: number, workoutId: string) =>
-    save.run(() => backend.updateSettings(uid, { week: settings.week.map((old, i) => (i === index ? workoutId || null : old)) }))
-  const log = logFor(today)
-  return (
-    <section className="card">
-      <h2>Plan your week</h2>
-      <p className="muted">Choose a workout or rest for each day. It repeats every week.</p>
-      <div className={css.plan}>
-        {WEEKDAYS.map((name, i) => (
-          <label key={name}>
-            {name}
-            <select value={workouts.some((w) => w.id === settings.week[i]) ? settings.week[i]! : ''} onChange={(e) => setDay(i, e.target.value)}>
-              <option value="">Rest</option>
-              {workouts.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
-          </label>
-        ))}
-      </div>
-      {log && settings.week[weekdayIndex(today)] !== log.workoutId && (
-        <p className={`muted ${css.note}`}>Today stays {log.name}, because you already chose or started it. The plan for {WEEKDAYS[weekdayIndex(today)]} counts from next week.</p>
-      )}
-      {save.error && <p className="error" role="alert">{save.error}</p>}
-    </section>
   )
 }
 
