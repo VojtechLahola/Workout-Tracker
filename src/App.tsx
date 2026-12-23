@@ -11,7 +11,9 @@ import Friends from './pages/Friends'
 import Lift from './pages/Lift'
 import Login from './pages/Login'
 import Profile from './pages/Profile'
-import Progress from './pages/Progress'
+import Progress from './pages/progress/Progress'
+import ProgressExercise from './pages/progress/ProgressExercise'
+import ProgressWorkout, { ProgressOther } from './pages/progress/ProgressWorkout'
 import Schedule from './pages/Schedule'
 import Workouts from './pages/Workouts'
 
@@ -53,7 +55,11 @@ function Site() {
           <Route path="/lift/:date/:exerciseId" element={<Lift />} />
           <Route path="/workouts" element={<Workouts />} />
           <Route path="/build/:workoutId?" element={<Build />} />
-          <Route path="/progress/:exerciseId?" element={<Progress />} />
+          <Route path="/progress" element={<Progress />} />
+          <Route path="/progress/other" element={<ProgressOther />} />
+          <Route path="/progress/workout/:workoutId" element={<ProgressWorkout />} />
+          <Route path="/progress/workout/:workoutId/:exerciseId" element={<ProgressExercise />} />
+          <Route path="/progress/:exerciseId" element={<ProgressExercise />} />
           <Route path="/friends" element={<Friends />} />
           <Route path="/friends/:uid" element={<Friend />} />
           <Route path="/profile" element={<Profile />} />

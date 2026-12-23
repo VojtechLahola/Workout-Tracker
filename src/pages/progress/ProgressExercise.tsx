@@ -1,101 +1,100 @@
-import { Link, useNavigate, useParams } from 'react-router'
-import { LineChart } from '../components/LineChart'
-import { useApp } from '../data/app'
-import { dayMonth, daysBetween, monthName, shortDate } from '../lib/dates'
-import { kg, setsLabel, weightLabel } from '../lib/format'
-import { isDone, type WeightPoint } from '../lib/progression'
-import type { DateKey, Exercise } from '../types'
+import { Link, Navigate, useParams } from 'react-router'
+import { LineChart } from '../../components/LineChart'
+import { Picture } from '../../components/Picture'
+import { useApp } from '../../data/app'
+import { dayMonth, daysBetween, longDate, monthName, shortDate } from '../../lib/dates'
+import { kg, setsLabel, weightLabel } from '../../lib/format'
+import { isDone, type WeightPoint } from '../../lib/progression'
+import type { DateKey, Exercise, Workout } from '../../types'
+import { comingLifts, otherExercises, type ComingLift } from './lifts'
+import { Back } from './PickRow'
 import styles from './Progress.module.css'
 
 /** Rows of the body weight table that are always open. */
 const RECENT = 8
 
-export default function Progress() {
-  const { exerciseId } = useParams()
-  const navigate = useNavigate()
-  const { catalog, plan, workouts, logs } = useApp()
+const nameOf = (exercise: Exercise | undefined) => exercise?.name ?? 'Unknown exercise'
 
-  // Most relevant first: what comes next in the plan, then other workouts, then older lifts.
-  const coming = [...plan.days.values()].filter((d) => !d.past).flatMap((d) => d.exercises.filter((e) => !e.done))
-  const ids = new Set([
-    ...coming.map((e) => e.exerciseId),
-    ...workouts.flatMap((w) => w.items.map((i) => i.exerciseId)),
-    ...logs.toReversed().flatMap((l) => l.items.map((i) => i.exerciseId).filter((id) => isDone(l.entries[id]))),
-  ])
-  if (!ids.size) return <NothingYet />
+/** Last step: one exercise, with the next lift first, then the coming days and the graph. */
+export default function ProgressExercise() {
+  const { workoutId, exerciseId: id = '' } = useParams()
+  const { catalog, plan, workouts, logs, workout: find } = useApp()
+  const opened = workoutId ? find(workoutId) : undefined
+  // Links from other pages name no workout, so the way back is a workout that has this exercise.
+  const home = opened ?? workouts.find((w) => w.items.some((i) => i.exerciseId === id))
+  const isOther = !home && otherExercises(workouts, logs).includes(id)
+  if (!catalog.has(id) && !home && !isOther) return <Navigate to="/progress" replace />
 
-  const known = exerciseId && (ids.has(exerciseId) || catalog.has(exerciseId))
-  const id = known ? exerciseId : [...ids][0]!
-  ids.add(id)
-
+  const coming = comingLifts(plan, id)
+  const next = (opened && comingLifts(plan, id, opened.id)[0]) ?? coming[0]
   return (
     <>
-      <section className="row wrap">
-        <h1 className={styles.heading}>Progress</h1>
-        <select aria-label="Exercise" value={id} onChange={(e) => navigate(`/progress/${e.target.value}`)}>
-          {[...ids].map((i) => <option key={i} value={i}>{nameOf(catalog.get(i))}</option>)}
-        </select>
+      <section className={styles.head}>
+        <Back to={home ? `/progress/workout/${home.id}` : isOther ? '/progress/other' : '/progress'}>
+          {home ? home.name : isOther ? 'Other exercises' : 'All workouts'}
+        </Back>
+        <h1>{nameOf(catalog.get(id))}</h1>
       </section>
-      <NextLifts id={id} />
+      <NextLift id={id} lift={next} home={home} />
+      {coming.length > 1 && <ComingDays id={id} coming={coming.slice(0, 6)} />}
       <Results key={id} id={id} />
     </>
   )
 }
 
-const nameOf = (exercise: Exercise | undefined) => exercise?.name ?? 'Unknown exercise'
+function change(lift: ComingLift, first: boolean) {
+  const { weight, increase } = lift.item
+  if (increase) return <span className="accent">Up {kg(increase)} kg</span>
+  return <span>{!weight ? 'Body weight' : first ? 'First time' : 'Same'}</span>
+}
 
-function NothingYet() {
+function NextLift({ id, lift, home }: { id: string; lift: ComingLift | undefined; home: Workout | undefined }) {
+  const { catalog, today } = useApp()
   return (
-    <>
-      <h1>Progress</h1>
-      <section className="card stack">
-        <h2>Your weights will appear here</h2>
-        <p className="muted">Build a workout and choose its days. You will see what to lift on each day, and a graph of what you have lifted.</p>
-        <div><Link className="primary" to="/build">Build a workout</Link></div>
-      </section>
-    </>
+    <section className={`card ${styles.hero}`}>
+      <Picture id={id} />
+      {lift ? (
+        <div>
+          <h2>{lift.day.date === today ? 'Today' : longDate(lift.day.date)}</h2>
+          <p className="muted">{lift.day.name}</p>
+          <p className={styles.weight}>{weightLabel(lift.item.weight)}</p>
+          <p>
+            {setsLabel(lift.item.sets, lift.item.reps, catalog.get(id)?.unit)}
+            {lift.item.increase > 0 && <>, <span className="accent">up {kg(lift.item.increase)} kg</span></>}
+          </p>
+          <Link className={lift.day.date === today ? 'primary' : 'secondary'} to={`/lift/${lift.day.date}/${id}`}>{lift.day.date === today ? 'Start this exercise' : 'Open this day'}</Link>
+        </div>
+      ) : (
+        <div>
+          <h2>No day planned</h2>
+          <p className="muted">{home ? `${home.name} has no days yet. Choose its days to see what to lift.` : 'This exercise is not in any of your workouts. Add it to one to see what to lift.'}</p>
+          <Link className="secondary" to={home ? `/build/${home.id}` : '/workouts'}>{home ? 'Choose days' : 'Go to workouts'}</Link>
+        </div>
+      )}
+    </section>
   )
 }
 
-/** The coming days of one exercise, with its sets and reps. */
-function useComing(id: string) {
-  const { plan } = useApp()
-  return plan.upcoming(id).map((lift) => ({ ...lift, item: plan.days.get(lift.date)!.exercises.find((e) => e.exerciseId === id)! }))
-}
-
-function NextLifts({ id }: { id: string }) {
-  const { catalog, plan, today, workouts } = useApp()
-  const next = useComing(id).slice(0, 6)
+function ComingDays({ id, coming }: { id: string; coming: ComingLift[] }) {
+  const { catalog, plan, today } = useApp()
   const isNew = !plan.history(id).length
   const unit = catalog.get(id)?.unit === 'seconds' ? 'sec' : 'reps'
-  const workout = workouts.find((w) => w.items.some((i) => i.exerciseId === id))
-
+  const several = new Set(coming.map((l) => l.day.workoutId)).size > 1
   return (
     <section>
-      <h2 className={styles.title}>What to lift next</h2>
-      {next.length > 0 ? (
-        <ul className={styles.next}>
-          {next.map(({ date, weight, increase, item }, i) => (
-            <li key={date}>
-              <Link to={`/lift/${date}/${id}`}>
-                <span>{date === today ? 'Today' : shortDate(date)}</span>
-                <b>{weight ? `${kg(weight)} kg` : `${item.reps} ${unit}`}</b>
-                {increase ? <span className="accent">Up {kg(increase)} kg</span> : <span>{!weight ? 'Body weight' : isNew && i === 0 ? 'First time' : 'Same'}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : workout ? (
-        <>
-          <p className="muted">{workout.name} has this exercise, but no days yet. Choose its days to get weights.</p>
-          <Link className="link" to="/schedule">Plan your week</Link>
-        </>
-      ) : (
-        <>
-          <p className="muted">This exercise is not in any planned workout. Add it to one and choose its days to get weights.</p>
-          <Link className="link" to="/workouts">Go to workouts</Link>
-        </>
-      )}
+      <h2 className={styles.title}>Coming days</h2>
+      <ul className={styles.next}>
+        {coming.map((lift, i) => (
+          <li key={lift.day.date}>
+            <Link to={`/lift/${lift.day.date}/${id}`}>
+              <span>{lift.day.date === today ? 'Today' : shortDate(lift.day.date)}</span>
+              <b>{lift.item.weight ? `${kg(lift.item.weight)} kg` : `${lift.item.reps} ${unit}`}</b>
+              {change(lift, isNew && i === 0)}
+              {several && <span>{lift.day.name}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -104,7 +103,7 @@ function Results({ id }: { id: string }) {
   const { catalog, plan } = useApp()
   const exercise = catalog.get(id)
   const history = plan.history(id)
-  const coming = useComing(id)
+  const coming = comingLifts(plan, id).map(({ day, item }) => ({ date: day.date, weight: item.weight, item }))
   const bodyWeight = history.length + coming.length > 0 && [...history, ...coming].every((p) => p.weight === 0)
 
   return (
@@ -141,7 +140,7 @@ function Weights({ id, history, coming }: { id: string; history: WeightPoint[]; 
   if (!start) {
     return (
       <>
-        <h2>{name}: no lifts yet</h2>
+        <h2>No lifts yet</h2>
         <p className="muted">Finish this exercise in a workout and your graph starts here.</p>
       </>
     )
@@ -151,9 +150,9 @@ function Weights({ id, history, coming }: { id: string; history: WeightPoint[]; 
   if (!first || !now) text.push(`Your first weight is ${weightLabel(start.weight).toLowerCase()}.`)
   else if (history.length === 1) text.push(`You lifted it once, on ${dayMonth(now.date)}.`)
   else {
-    const change = now.weight - first.weight
+    const gain = now.weight - first.weight
     const [since, when] = sinceText(first.date, today)
-    text.push(change ? `${change > 0 ? 'Up' : 'Down'} ${kg(Math.abs(change))} kg since ${since}.` : `The same weight as ${when} ${since}.`)
+    text.push(gain ? `${gain > 0 ? 'Up' : 'Down'} ${kg(Math.abs(gain))} kg since ${since}.` : `The same weight as ${when} ${since}.`)
     const best = Math.max(...history.map((p) => p.weight))
     if (best > now.weight) text.push(`Your best is ${kg(best)} kg.`)
   }
@@ -162,7 +161,7 @@ function Weights({ id, history, coming }: { id: string; history: WeightPoint[]; 
   }
 
   const points = (list: WeightPoint[]) => list.map((p) => ({ date: p.date, value: p.weight }))
-  const title = now ? `${name}: ${kg(now.weight)} kg so far` : `${name}: no lifts yet`
+  const title = now ? `${kg(now.weight)} kg so far` : 'No lifts yet'
   return (
     <>
       <h2>{title}</h2>
@@ -170,7 +169,7 @@ function Weights({ id, history, coming }: { id: string; history: WeightPoint[]; 
       <div className={styles.chart}>
         <LineChart
           today={today}
-          label={`${title}. ${text.join(' ')}`}
+          label={`${name}: ${title}. ${text.join(' ')}`}
           series={[{ name: 'Done', points: points(history) }, { name: 'Planned', points: points(coming), planned: true }]}
         />
       </div>
@@ -188,7 +187,6 @@ function sinceText(date: DateKey, today: DateKey): [string, 'in' | 'on'] {
 function BestSets({ id }: { id: string }) {
   const { catalog, logs, today } = useApp()
   const exercise = catalog.get(id)
-  const name = nameOf(exercise)
   const amount = (n: number) => `${n} ${exercise?.unit === 'seconds' ? 'second' : 'rep'}${n === 1 ? '' : 's'}`
 
   const results = logs.flatMap((l) => {
@@ -199,7 +197,7 @@ function BestSets({ id }: { id: string }) {
   if (!first) {
     return (
       <>
-        <h2>{name}: not done yet</h2>
+        <h2>Not done yet</h2>
         <p className="muted">You do this exercise with body weight, so there is no weight graph. Your best set of each day will appear here.</p>
       </>
     )
@@ -209,7 +207,7 @@ function BestSets({ id }: { id: string }) {
   const rows = results.toReversed().map((r): [DateKey, string] => [r.date, amount(r.best)])
   return (
     <>
-      <h2>{name}: {amount(best)} in your best set</h2>
+      <h2>{amount(best)} in your best set</h2>
       <p className="muted">
         {results.length === 1 ? `You did it once, on ${dayMonth(first.date)}.`
           : best > first.best ? `That is ${amount(best - first.best)} more than when you started ${when} ${since}.`
