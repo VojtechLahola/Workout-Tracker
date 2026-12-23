@@ -15,6 +15,7 @@
 .done { display: flex; align-items: center; gap: 8px }
 .totals { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 40px; color: var(--muted) }
 .totals b { display: block; font-size: 26px; line-height: 1.2; color: var(--ink) }
+.streak { display: block }
 .ups { list-style: none; padding: 0; margin-top: 8px }
 .ups li { display: grid; grid-template-columns: minmax(0, 1fr) auto 48px; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line) }
 .ups li > span > span { display: block }

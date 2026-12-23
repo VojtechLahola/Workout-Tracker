@@ -23,9 +23,6 @@
 .weight p { font-size: 15px }
 .weight svg { width: 16px; height: 16px; vertical-align: -2px; margin-right: 4px }
 
-.start { display: grid; gap: 16px; justify-items: start }
-.pictures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: 100% }
-
 @media (max-width: 640px) {
   .week { gap: 4px }
   /* Too narrow for names: the icon marks the days with a workout. */
@@ -37,5 +34,4 @@
   .exercise p { font-size: 14px }
   .weight b { font-size: 28px }
   .weight b.words { font-size: 15px }
-  .pictures { grid-template-columns: 1fr 1fr }
 }

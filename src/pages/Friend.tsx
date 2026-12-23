@@ -11,7 +11,7 @@ import { liftHistory, type WeightPoint } from '../lib/progression'
 import type { Profile, WorkoutLog } from '../types'
 import styles from './Friend.module.css'
 import { Confirm } from './people/Confirm'
-import { compareLifts, finishedLogs, heaviestLifts, whenLabel, type Lift } from './people/friendStats'
+import { compareLifts, finishedLogs, heaviestLifts, streakText, whenLabel, type Lift } from './people/friendStats'
 import { useFriendLogs, useFriendships } from './people/useFriends'
 
 export default function Friend() {
@@ -52,6 +52,7 @@ function FriendProgress({ friend }: { friend: Profile }) {
   const { logs: mine, today } = useApp()
   const { logs, failed } = useFriendLogs(friend)
   const finished = finishedLogs(logs ?? [])
+  const streak = streakText(finished, mine, today)
   const inMonth = (list: WorkoutLog[]) => list.filter((l) => l.date.slice(0, 7) === today.slice(0, 7)).length
   return (
     <>
@@ -62,6 +63,7 @@ function FriendProgress({ friend }: { friend: Profile }) {
           <div>
             <h1>{friend.name}</h1>
             <p className="muted">{finished.length ? `${plural(inMonth(finished), 'workout')} in ${monthName(today)}, you did ${inMonth(finishedLogs(mine))}` : friend.username}</p>
+            {streak && <p>{streak}</p>}
           </div>
         </div>
       </section>

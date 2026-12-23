@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Picture } from '../components/Picture'
+import { Streak } from '../components/Streak'
 import { useApp } from '../data/app'
 import { WEEKDAYS, addDays, dayMonth, isDateKey, mondayOf } from '../lib/dates'
 import { kg, setsLabel } from '../lib/format'
@@ -10,6 +11,7 @@ import type { DateKey } from '../types'
 import { DayPanel } from './schedule/DayPanel'
 import { isFirstTime, weightOn } from './schedule/reason'
 import { WeekPlan } from './schedule/WeekPlan'
+import { FirstSteps } from './welcome/FirstSteps'
 import css from './Schedule.module.css'
 
 export default function Schedule() {
@@ -34,10 +36,11 @@ export default function Schedule() {
     heading.current?.focus()
   })
 
-  if (!workouts.length && !logs.length) return <><h1>Schedule</h1><FirstWorkout /></>
+  if (!workouts.length && !logs.length) return <><h1>Schedule</h1><FirstSteps /></>
   return (
     <>
       <WeekPicker selected={selected} firstWeek={firstWeek} lastDay={lastDay} />
+      <Streak />
       {(workouts.length > 0 || day || selected < today) && <DayPanel key={selected} date={selected} heading={heading} onChosen={showToday} />}
       {day && (
         <section>
@@ -45,7 +48,7 @@ export default function Schedule() {
           <ul className="rows">{day.exercises.map((e) => <ExerciseRow key={e.exerciseId} day={day} planned={e} />)}</ul>
         </section>
       )}
-      {workouts.length ? <WeekPlan /> : <FirstWorkout />}
+      {workouts.length ? <WeekPlan /> : <FirstSteps />}
     </>
   )
 }
@@ -128,17 +131,5 @@ function ExerciseRow({ day, planned }: { day: PlannedDay; planned: PlannedExerci
         </div>
       </Link>
     </li>
-  )
-}
-
-function FirstWorkout() {
-  const { exercises } = useApp()
-  return (
-    <section className={`card ${css.start}`}>
-      <h2>Build your first workout</h2>
-      <p className="muted">Pick exercises by their pictures and choose the days you train. Your schedule then shows what to lift each day.</p>
-      <div className={css.pictures}>{exercises.slice(0, 4).map((e) => <Picture key={e.id} id={e.id} />)}</div>
-      <Link className="primary" to="/build">Build a workout</Link>
-    </section>
   )
 }

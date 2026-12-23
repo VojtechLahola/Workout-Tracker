@@ -5,6 +5,7 @@ import { Picture } from '../../components/Picture'
 import { useApp } from '../../data/app'
 import { longDate, relativeDate } from '../../lib/dates'
 import { kg, plural, weightLabel } from '../../lib/format'
+import { streakLabel, streakOf } from '../../lib/streak'
 import type { PlannedDay } from '../../lib/progression'
 import type { DateKey } from '../../types'
 import { aboutTime, continueWith, dayStats, goingUp } from './day'
@@ -104,13 +105,15 @@ function Totals({ day }: { day: PlannedDay }) {
 }
 
 function Finished({ day }: { day: PlannedDay }) {
-  const { plan, catalog, today } = useApp()
+  const { plan, catalog, today, logs } = useApp()
+  const { current, countedOn } = streakOf(logs, today)
   const ups = goingUp(plan, day)
   const again = day.exercises.some((e) => plan.upcoming(e.exerciseId).some((p) => p.date > day.date))
   return (
     <>
       <p className={`accent ${css.done}`}><Icon name="check" />Workout finished</p>
       <Totals day={day} />
+      <p><b>{streakLabel(current)}</b><span className={`muted ${css.streak}`}>{countedOn === today ? 'This workout made the week count.' : 'This week already counted.'}</span></p>
       {ups.length > 0 ? (
         <div>
           <h3>Going up next time</h3>

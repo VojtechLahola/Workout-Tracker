@@ -3,9 +3,12 @@
 A workout tracker for phone and computer. Build your workouts from exercise pictures, plan them on days of the week,
 see how much to lift each time, and watch your progress.
 
-- **Schedule:** your week, today's workout and the weight for every exercise
+- **First-time guide:** a first plan in about a minute
+- **Schedule:** your week, your streak, today's workout and the weight for every exercise
 - **Workouts:** build a workout from 601 exercises and plan its days
 - **Progress:** choose a workout, then an exercise, to see what to lift next, day by day, and a graph of done and planned weights
+- **Body weight and measurements:** private, with graphs
+- **Sharing:** send a workout as a link, so someone else can copy it
 - **Friends:** add people by username, compare best lifts, and see who trained this week
 - **Profile:** four color themes and a switch for what friends can see
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { WorkoutLog } from '../../types'
-import { agoLabel, byCount, commonExercises, compareLifts, finishedLogs, heaviestLifts, whenLabel, workoutsThisWeek } from './friendStats'
+import { agoLabel, byCount, commonExercises, compareLifts, finishedLogs, heaviestLifts, streakText, whenLabel, workoutsThisWeek } from './friendStats'
 
 const log = (date: string, weights: Record<string, number>, done = true): WorkoutLog => ({
   date, workoutId: 'w', name: 'Workout', items: [],
@@ -53,4 +53,11 @@ it('compares the best lift, not the last one', () => {
 
 it('lists the heaviest lifts without body weight', () => {
   expect(heaviestLifts([log('2026-12-01', { plank: 0, bench: 60, squat: 90 })])).toEqual([{ id: 'squat', weight: 90 }, { id: 'bench', weight: 60 }])
+})
+
+it('puts your streak next to the streak of a friend', () => {
+  const theirs = [log('2026-12-15', { a: 1 }), log('2026-12-22', { a: 1 })]
+  expect(streakText(theirs, [log('2026-12-15', { a: 1 })], '2026-12-23')).toBe('Streak: 2 weeks, yours: 1')
+  expect(streakText(theirs.slice(1), [], '2026-12-23')).toBe('Streak: 1 week, yours: 0')
+  expect(streakText([log('2026-12-01', { a: 1 })], theirs, '2026-12-23')).toBe('')
 })

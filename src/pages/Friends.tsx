@@ -8,7 +8,7 @@ import { initial } from '../lib/format'
 import type { Friendship, Profile } from '../types'
 import styles from './Friends.module.css'
 import { Field } from './people/Field'
-import { agoLabel, byCount, finishedLogs, workoutsThisWeek } from './people/friendStats'
+import { agoLabel, byCount, finishedLogs, streakText, workoutsThisWeek } from './people/friendStats'
 import { OwnUsername } from './people/OwnUsername'
 import { useAllFriendLogs, useFriendships, type FriendLogs } from './people/useFriends'
 
@@ -56,10 +56,11 @@ export default function Friends() {
 }
 
 function FriendRow({ friend, logs }: { friend: Profile; logs: FriendLogs }) {
-  const { today } = useApp()
+  const { logs: mine, today } = useApp()
   const shared = Array.isArray(logs) ? logs : []
   const last = finishedLogs(shared)[0]
   const count = workoutsThisWeek(shared, today)
+  const streak = streakText(shared, mine, today)
   const text = logs === 'failed' ? 'Workouts could not be loaded'
     : logs === undefined ? 'Loading...'
     : logs === null ? 'Does not share progress'
@@ -68,7 +69,7 @@ function FriendRow({ friend, logs }: { friend: Profile; logs: FriendLogs }) {
     <li>
       <Link className={styles.friend} to={`/friends/${friend.uid}`}>
         <span className="avatar" aria-hidden="true">{initial(friend.name)}</span>
-        <span><b className={styles.name}>{friend.name}</b><span className={`muted ${styles.last}`}>{text}</span></span>
+        <span><b className={styles.name}>{friend.name}</b><span className={`muted ${styles.last}`}>{text}</span>{streak && <span className={styles.last}>{streak}</span>}</span>
         {count > 0 && <span className={styles.count}><b className="num">{count}</b> <span className="muted">this week</span></span>}
         <Icon name="right" />
       </Link>

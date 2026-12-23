@@ -1,5 +1,7 @@
 import { daysBetween, mondayOf, relativeDate, shortDate } from '../../lib/dates'
+import { plural } from '../../lib/format'
 import { bestLifts, countWorkouts, liftHistory } from '../../lib/progression'
+import { streakOf } from '../../lib/streak'
 import type { DateKey, WorkoutLog } from '../../types'
 
 /** Workouts with at least one finished exercise, newest first. */
@@ -19,6 +21,12 @@ export function agoLabel(date: DateKey, today: DateKey) {
 
 /** Finished workouts since Monday. */
 export const workoutsThisWeek = (logs: readonly WorkoutLog[], today: DateKey) => finishedLogs(logs).filter((log) => log.date >= mondayOf(today)).length
+
+/** "Streak: 12 weeks, yours: 11", or nothing while the friend has no streak. */
+export function streakText(theirs: readonly WorkoutLog[], mine: readonly WorkoutLog[], today: DateKey) {
+  const { current } = streakOf(theirs, today)
+  return current ? `Streak: ${plural(current, 'week')}, yours: ${streakOf(mine, today).current}` : ''
+}
 
 /** Most workouts first. With the same number, the order stays as it was. */
 export const byCount = <T extends { count: number }>(people: readonly T[]) => [...people].sort((a, b) => b.count - a.count)
