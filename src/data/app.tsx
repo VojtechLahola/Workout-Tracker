@@ -11,7 +11,9 @@ async function openBackend(): Promise<Backend> {
   const emulator = import.meta.env.VITE_EMULATOR === '1'
   const config = emulator ? { apiKey: 'demo', authDomain: 'localhost', projectId: 'demo-nextload', appId: 'demo' } : firebaseConfig
   // Loaded on demand, so the browser-only version does not download Firebase.
-  return config ? (await import('./firebase')).createFirebaseBackend(config, { emulator }) : createLocalBackend()
+  // VITE_LOCAL=1 works without an account and keeps test data out of the real project.
+  const local = import.meta.env.VITE_LOCAL === '1'
+  return config && !local ? (await import('./firebase')).createFirebaseBackend(config, { emulator }) : createLocalBackend()
 }
 let backendOnce: Promise<Backend> | undefined
 

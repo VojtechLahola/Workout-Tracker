@@ -5,7 +5,7 @@ see how much to lift each time, and watch your progress.
 
 - **Schedule:** your week, today's workout and the weight for every exercise
 - **Workouts:** build a workout from 601 exercises and plan its days
-- **Progress:** what to lift next, day by day, and a graph of done and planned weights
+- **Progress:** choose a workout, then an exercise, to see what to lift next, day by day, and a graph of done and planned weights
 - **Friends:** add people by username and compare progress
 - **Profile:** four color themes and a switch for what friends can see
 
@@ -24,6 +24,7 @@ You need [Node.js](https://nodejs.org) 24 or newer.
 npm install
 npm run dev         # downloads the exercise pictures the first time, then starts the site
 npm test            # unit tests
+VITE_LOCAL=1 npm run dev  # the same without an account, with data in this browser only
 npm run test:rules  # security rules and accounts, against the Firebase emulators (needs Java)
 npm run build       # finished site in dist/
 ```
