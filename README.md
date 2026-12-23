@@ -6,7 +6,7 @@ see how much to lift each time, and watch your progress.
 - **Schedule:** your week, today's workout and the weight for every exercise
 - **Workouts:** build a workout from 601 exercises and plan its days
 - **Progress:** choose a workout, then an exercise, to see what to lift next, day by day, and a graph of done and planned weights
-- **Friends:** add people by username and compare progress
+- **Friends:** add people by username, compare best lifts, and see who trained this week
 - **Profile:** four color themes and a switch for what friends can see
 
 ## How the weight is calculated
