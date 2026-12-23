@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { useApp } from '../../data/app'
 import { mondayOf, shortDate } from '../../lib/dates'
 import { kg, plural, weightLabel } from '../../lib/format'
-import { WEEKS, biggestGains, calendar, trainingDays, weeksInARow } from './overview'
+import { streakOf, trainingDays } from '../../lib/streak'
+import { WEEKS, biggestGains, calendar } from './training'
 import styles from './Overview.module.css'
 
 /** A look back below the list of workouts. */
@@ -27,18 +28,21 @@ export function Overview() {
 }
 
 function TrainingDays({ trained }: { trained: ReadonlyMap<string, string> }) {
-  const { today } = useApp()
+  const { logs, today } = useApp()
   const weeks = calendar(trained, today)
   const thisWeek = [...trained.keys()].filter((d) => d >= mondayOf(today)).length
   const total = weeks.flatMap((w) => w.days).filter((d) => d.name !== undefined).length
-  const row = weeksInARow(trained, today)
+  const { current, longest } = streakOf(logs, today)
   return (
     <section className="card">
       <h2>Your training days</h2>
       <p className={`muted ${styles.text}`}>
         {thisWeek ? plural(thisWeek, 'workout') : 'No workouts'} this week, {total} in the last {WEEKS} weeks.
-        {row > 1 && ` You have trained ${row} weeks in a row.`}
       </p>
+      <ul className={styles.streaks}>
+        <li><span className="muted">Current streak</span><b>{plural(current, 'week')}</b></li>
+        <li><span className="muted">Longest streak</span><b>{plural(longest, 'week')}</b></li>
+      </ul>
       {/* The text above says the same for screen readers. */}
       <div className={styles.calendar} aria-hidden="true">
         <span />

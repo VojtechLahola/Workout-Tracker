@@ -27,18 +27,21 @@ const BOTTOM = 34
 const colorOf = (s: ChartSeries) => (s.tone === 'muted' ? 'var(--muted)' : 'var(--accent)')
 const shorten = (name: string) => (name.length > 14 ? `${name.slice(0, 13)}…` : name)
 
-/** Weights over time in kg, with a reading for each day by mouse, touch or arrow keys. */
-export function LineChart({ series, label, today, height }: {
+/** Weights or measurements over time, with a reading for each day by mouse, touch or arrow keys. */
+export function LineChart({ series, label, today, height, unit }: {
   series: ChartSeries[]
   /** Text for screen readers. */
   label: string
   /** Draws the border between done and planned here. */
   today?: DateKey
   height?: number
+  /** For values that were measured, not lifted: their unit, and days are not called done. */
+  unit?: 'kg' | 'cm'
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [picked, setPicked] = useState<DateKey | null>(null)
+  const u = unit ?? 'kg'
   const empty = series.every((s) => !s.points.length)
 
   useEffect(() => {
@@ -82,7 +85,7 @@ export function LineChart({ series, label, today, height }: {
   })
   const ends = shown.map((s) => {
     const point = s.points.at(-1)!
-    const text = several ? `${shorten(s.name)} ${kg(point.value)} kg` : `${kg(point.value)} kg`
+    const text = several ? `${shorten(s.name)} ${kg(point.value)} ${u}` : `${kg(point.value)} ${u}`
     return { ...at(point), text, width: text.length * 8 + (several ? 20 : 0), color: colorOf(s), hollow: s.tone === 'muted' }
   }).sort((a, b) => a.y - b.y)
   const labels = placeLabels(ends, lines, { left: LEFT, right: width, top: planned.length ? 20 : 0, bottom })
@@ -98,9 +101,10 @@ export function LineChart({ series, label, today, height }: {
     const point = s.points.findLast((p) => (several && !s.planned ? p.date <= date : p.date === date))
     return point || (several && !s.planned) ? [{ series: s, point }] : []
   })
+  const doneWord = (s: ChartSeries) => (s.planned ? ', planned' : unit ? '' : ', done')
   const readText = (date: DateKey) => `${shortDate(date)}: ${read(date).map(({ series: s, point }) => {
-    const value = point ? `${kg(point.value)} kg` : 'no lift yet'
-    return several ? `${s.name} ${value}` : `${value}, ${s.planned ? 'planned' : 'done'}`
+    const value = point ? `${kg(point.value)} ${u}` : 'no lift yet'
+    return several ? `${s.name} ${value}` : `${value}${doneWord(s)}`
   }).join(', ')}`
 
   // The data can change while a day is picked.
@@ -147,7 +151,7 @@ export function LineChart({ series, label, today, height }: {
               <text x="0" y={y(v) + 5}>{kg(v)}</text>
             </g>
           ))}
-          <text x="0" y="16">kg</text>
+          <text x="0" y="16">{u}</text>
           {dateTicks(first, last, days ? LEFT : x(first) - 20, right).map((t) => <text key={t.x} x={t.x} y={h - 6}>{t.text}</text>)}
           {border !== null && (
             <>
@@ -192,13 +196,13 @@ export function LineChart({ series, label, today, height }: {
               {hot.map(({ series: s, point }, i) => (
                 <div key={i} className={styles.reading}>
                   <i style={{ background: colorOf(s), height: s.tone === 'muted' ? 1.5 : 3 }} />
-                  {point ? <b>{kg(point.value)} kg</b> : 'No lift yet'}
+                  {point ? <b>{kg(point.value)} {u}</b> : 'No lift yet'}
                   <span>{s.name}{point && point.date !== dates[index] && `, ${shortDate(point.date)}`}</span>
                 </div>
               ))}
             </>
           ) : hot.map(({ series: s, point }, i) => (
-            <div key={i}><b>{kg(point!.value)} kg</b><br />{shortDate(point!.date)}, {s.planned ? 'planned' : 'done'}</div>
+            <div key={i}><b>{kg(point!.value)} {u}</b><br />{shortDate(point!.date)}{doneWord(s)}</div>
           ))}
         </div>
       )}

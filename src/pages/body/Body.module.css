@@ -1,0 +1,58 @@
+/* Computers: the form and the history on the left, the graph beside them. */
+.layout { display: grid; grid-template: "entry trend" auto "history trend" 1fr / 380px minmax(0, 1fr); gap: 28px; align-items: start }
+.layout > :nth-child(1) { grid-area: entry }
+.layout > :nth-child(2) { grid-area: trend }
+.layout > :nth-child(3) { grid-area: history }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px }
+.text { margin-top: 8px }
+
+.form { display: grid; gap: 14px; margin-top: 8px; justify-items: start }
+.form > * { width: 100% }
+.form > :global(.link) { width: auto }
+.form input.big { height: 64px; font-size: 32px; font-weight: 700 }
+.date { margin-top: 8px }
+.sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start }
+.sizes > p { grid-column: 1 / -1 }
+.form button.wide { width: 100% }
+.saved { font-weight: 600 }
+.saved:not(:empty) { margin-top: 12px }
+.ask { display: grid; gap: 12px }
+button.danger { background: var(--bad) }
+.form button.delete { color: var(--muted); margin-left: auto }
+
+.choices { gap: 8px; margin-bottom: 20px }
+.name { font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--muted) }
+.value { font-size: clamp(48px, 7vw, 64px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em }
+.value small { font-size: .45em; font-weight: 600; color: var(--muted); letter-spacing: 0 }
+.changes { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 16px 0 0 }
+.changes dt { font-size: 15px; color: var(--muted) }
+.changes dd { margin: 0; font-size: 15px }
+.changes dt + dd { font-size: 22px; font-weight: 600; line-height: 1.3 }
+/* Quieter than the choice of the measure above it. */
+.ranges { gap: 0; margin: 20px 0 0 -12px }
+.range { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-weight: 600; font-size: 15px }
+.range:hover { color: var(--ink) }
+.range[aria-pressed=true] { background: var(--soft); color: var(--ink) }
+.ranges + .chart { margin-top: 12px }
+.chart { margin-top: 20px }
+.chart + .text { margin-top: 14px }
+
+.history ul { list-style: none; padding: 0 }
+.history li { border-top: 1px solid var(--line) }
+.history li > h3 { margin-top: 16px }
+.history li > form { padding-bottom: 16px }
+.history h2:focus { outline: none }
+.day { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 16px; padding: 4px 0 }
+.day b { font-size: 18px }
+.parts { grid-column: 1 / -1; font-size: 15px; margin-top: -6px; padding-bottom: 8px }
+
+a.link { grid-template-columns: minmax(0, 1fr) auto }
+.latest { display: flex; align-items: center; gap: 16px }
+.link > span:first-child > * { display: block }
+.link b { font-size: 18px; line-height: 1.3 }
+.link span:first-child span { font-size: 15px }
+.link svg { color: var(--muted) }
+
+@media (max-width: 900px) { .layout { display: flex; flex-direction: column; align-items: stretch } }
+@media (max-width: 640px) { .layout { gap: 20px } .changes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px } .link b { font-size: 16px } }

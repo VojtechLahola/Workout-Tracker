@@ -1,0 +1,17 @@
+.streak { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px }
+.streak p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; line-height: 1.35 }
+.streak b { font-size: 17px }
+/* One mark for each week. The last one is this week, with a ring until it counts. */
+.weeks { display: flex; gap: 4px; flex: none }
+.weeks i { width: 12px; height: 12px; border-radius: 4px; background: var(--soft) }
+.weeks i:last-child { background: none; border: 2px solid var(--edge) }
+.weeks .counts, .weeks .counts:last-child { background: var(--accent); border: 0 }
+
+/* Phones: the marks stand next to the title, so the sentence gets the full width. */
+@media (max-width: 640px) {
+  .streak { position: relative }
+  .streak p { display: grid }
+  .streak p span { font-size: 15px }
+  .weeks { position: absolute; right: 0; top: 7px; gap: 3px }
+  .weeks i { width: 10px; height: 10px; border-radius: 3px }
+}

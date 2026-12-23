@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useApp } from '../../data/app'
 import { shortDate } from '../../lib/dates'
 import { plural } from '../../lib/format'
+import { BodyLink } from '../body/BodyLink'
 import { byNextDay, otherExercises } from './lifts'
 import { Overview } from './Overview'
 import { PickRow } from './PickRow'
@@ -19,6 +20,7 @@ export default function Progress() {
           <p className="muted">Build a workout and choose its days. You will see what to lift on each day, and a graph of what you have lifted.</p>
           <div><Link className="primary" to="/build">Build a workout</Link></div>
         </section>
+        <BodyLink />
       </>
     )
   }
@@ -39,6 +41,7 @@ export default function Progress() {
         )}
       </ul>
       <Overview />
+      <BodyLink />
     </>
   )
 }

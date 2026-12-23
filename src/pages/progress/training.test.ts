@@ -1,21 +1,19 @@
 import { expect, it } from 'vitest'
 import { addDays } from '../../lib/dates'
 import { buildPlan } from '../../lib/progression'
+import { trainingDays } from '../../lib/streak'
 import type { WorkoutLog } from '../../types'
-import { biggestGains, calendar, trainingDays, weeksInARow } from './overview'
+import { biggestGains, calendar } from './training'
 
 const today = '2026-12-23' // a Wednesday
-const log = (date: string, weights: Record<string, number>, done = true): WorkoutLog => ({
+const log = (date: string, weights: Record<string, number>): WorkoutLog => ({
   date, workoutId: 'w', name: 'Push day', items: Object.keys(weights).map((exerciseId) => ({ exerciseId, sets: 1, reps: 8 })),
-  entries: Object.fromEntries(Object.entries(weights).map(([id, weight]) => [id, { weight, target: 8, sets: [{ reps: 8, done }] }])),
+  entries: Object.fromEntries(Object.entries(weights).map(([id, weight]) => [id, { weight, target: 8, sets: [{ reps: 8, done: true }] }])),
 })
 const days = (...dates: string[]) => trainingDays(dates.map((d) => log(d, { bench: 50 })), today)
 const gains = (logs: WorkoutLog[]) =>
   biggestGains(buildPlan({ workouts: [], logs, catalog: new Map(), today, settings: { week: Array(7).fill(null), startWeights: {} } }), logs)
 
-it('counts only days with a finished exercise, up to today', () => {
-  expect([...trainingDays([log('2026-12-21', { bench: 50 }), log('2026-12-22', { bench: 50 }, false), log('2026-12-24', { bench: 50 })], today).keys()]).toEqual(['2026-12-21'])
-})
 it('draws twelve weeks that start on a Monday and end today', () => {
   const weeks = calendar(days('2026-12-21'), today)
   expect(weeks).toHaveLength(12)
@@ -28,13 +26,6 @@ it('never puts two month names close together', () => {
     const at = calendar(new Map(), addDays(today, i)).flatMap((w, column) => (w.month ? [column] : []))
     at.slice(1).forEach((column, k) => expect(column - at[k]!).toBeGreaterThan(2))
   }
-})
-it('counts weeks in a row, and waits for this week', () => {
-  expect(weeksInARow(days(), today)).toBe(0)
-  expect(weeksInARow(days(today), today)).toBe(1)
-  expect(weeksInARow(days('2026-12-08', '2026-12-20'), today)).toBe(2)
-  expect(weeksInARow(days('2026-12-08'), today)).toBe(0)
-  expect(weeksInARow(days('2026-12-01', '2026-12-14', '2026-12-22'), today)).toBe(2)
 })
 it('lists the largest gains first and leaves out the rest', () => {
   expect(gains([log('2026-12-01', { bench: 50 })])).toEqual([])
