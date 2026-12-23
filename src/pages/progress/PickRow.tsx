@@ -19,7 +19,3 @@ export function PickRow({ to, picture, name, detail, value, note }: {
     </li>
   )
 }
-
-export function Back({ to, children }: { to: string; children: string }) {
-  return <Link className={`link ${styles.back}`} to={to}><Icon name="left" />{children}</Link>
-}

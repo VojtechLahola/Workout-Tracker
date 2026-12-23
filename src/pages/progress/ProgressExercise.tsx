@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from 'react-router'
+import { Back } from '../../components/Back'
 import { LineChart } from '../../components/LineChart'
 import { Picture } from '../../components/Picture'
 import { useApp } from '../../data/app'
@@ -7,7 +8,6 @@ import { kg, setsLabel, weightLabel } from '../../lib/format'
 import { isDone, type WeightPoint } from '../../lib/progression'
 import type { DateKey, Exercise, Workout } from '../../types'
 import { comingLifts, otherExercises, type ComingLift } from './lifts'
-import { Back } from './PickRow'
 import styles from './Progress.module.css'
 
 /** Rows of the body weight table that are always open. */
@@ -29,7 +29,7 @@ export default function ProgressExercise() {
   const next = (opened && comingLifts(plan, id, opened.id)[0]) ?? coming[0]
   return (
     <>
-      <section className={styles.head}>
+      <section className="head">
         <Back to={home ? `/progress/workout/${home.id}` : isOther ? '/progress/other' : '/progress'}>
           {home ? home.name : isOther ? 'Other exercises' : 'All workouts'}
         </Back>

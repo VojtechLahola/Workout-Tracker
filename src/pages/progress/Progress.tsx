@@ -4,7 +4,6 @@ import { shortDate } from '../../lib/dates'
 import { plural } from '../../lib/format'
 import { byNextDay, otherExercises } from './lifts'
 import { PickRow } from './PickRow'
-import styles from './Progress.module.css'
 
 /** First step: choose one of your workouts. */
 export default function Progress() {
@@ -25,11 +24,11 @@ export default function Progress() {
   const pictureOf = (ids: string[]) => ids.find((id) => catalog.has(id))
   return (
     <>
-      <section className={styles.head}>
+      <section className="head">
         <h1>Progress</h1>
         <p className="muted">Choose a workout to see what to lift next.</p>
       </section>
-      <ul className={styles.picks}>
+      <ul className="rows">
         {byNextDay(plan, workouts).map(({ workout: { id, name, items }, next }) => (
           <PickRow key={id} to={`/progress/workout/${id}`} picture={pictureOf(items.map((i) => i.exerciseId))} name={name}
             detail={plural(items.length, 'exercise')} value={!next ? 'No days yet' : next.date === today ? 'Today' : shortDate(next.date)} />

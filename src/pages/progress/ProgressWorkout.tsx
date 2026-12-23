@@ -1,9 +1,10 @@
 import { Link, Navigate, useParams } from 'react-router'
+import { Back } from '../../components/Back'
 import { useApp } from '../../data/app'
 import { relativeDate, shortDate } from '../../lib/dates'
 import { setsLabel, weightLabel } from '../../lib/format'
 import { comingLifts, otherExercises } from './lifts'
-import { Back, PickRow } from './PickRow'
+import { PickRow } from './PickRow'
 import styles from './Progress.module.css'
 
 /** Second step: the exercises of one workout, each with its next day and weight. */
@@ -15,14 +16,14 @@ export default function ProgressWorkout() {
   const next = plan.nextDay(workoutId)
   return (
     <>
-      <section className={styles.head}>
+      <section className="head">
         <Back to="/progress">All workouts</Back>
         <h1>{workout.name}</h1>
         {next
           ? <p className="muted">Next workout: {relativeDate(next.date, today)}. Choose an exercise to see its plan and graph.</p>
           : <p className="muted">This workout has no days yet. <Link className={styles.inline} to={`/build/${workoutId}`}>Choose its days</Link> to see what to lift.</p>}
       </section>
-      <ul className={styles.picks}>
+      <ul className="rows">
         {workout.items.map(({ exerciseId: id, sets, reps }) => {
           const exercise = catalog.get(id)
           const lift = comingLifts(plan, id, workoutId)[0]
@@ -45,12 +46,12 @@ export function ProgressOther() {
   if (!ids.length) return <Navigate to="/progress" replace />
   return (
     <>
-      <section className={styles.head}>
+      <section className="head">
         <Back to="/progress">All workouts</Back>
         <h1>Other exercises</h1>
         <p className="muted">You have done these before, but they are not in any of your workouts now.</p>
       </section>
-      <ul className={styles.picks}>
+      <ul className="rows">
         {ids.map((id) => {
           const last = plan.history(id).at(-1)
           return (
