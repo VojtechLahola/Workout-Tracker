@@ -1,0 +1,6 @@
+.empty { justify-items: start; max-width: 620px }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px }
+article.workout { display: flex; flex-direction: column; gap: 16px; padding: 18px }
+.pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.actions { margin-top: auto }
+@media (max-width: 640px) { .cards { gap: 14px } }
