@@ -1,0 +1,10 @@
+.chart { position: relative }
+.chart svg { position: absolute; display: block; border-radius: 6px; touch-action: pan-y; user-select: none; -webkit-user-select: none }
+.chart text { fill: var(--muted); font-size: 14px }
+/* The edge in the card color keeps the text readable where a line passes behind it. */
+.chart .end { fill: var(--ink); font-weight: 600; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke }
+.tip { position: absolute; z-index: 1; pointer-events: none; max-width: 100%; width: max-content; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14px }
+.tip b { font-size: 17px; white-space: nowrap }
+.reading { display: flex; align-items: center; gap: 8px }
+.reading i { width: 14px; border-radius: 2px; flex: none }
+.reading span { overflow-wrap: anywhere }

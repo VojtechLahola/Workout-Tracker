@@ -1,0 +1,20 @@
+/* Never narrower than the word. A long exercise name goes to the next line. */
+.heading { flex: 1 0 auto }
+.title { margin-bottom: 14px }
+.next { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px }
+.next a { display: block; height: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 6px; text-align: center; text-decoration: none }
+.next a:hover { border-color: var(--edge) }
+.next span { display: block; font-size: 14px }
+.next span:not(:global(.accent)) { color: var(--muted) }
+.next b { font-size: 22px; white-space: nowrap }
+.chart, .best { margin-top: 20px }
+.rule { margin-top: 20px; font-size: 15px }
+.list { margin-top: 16px }
+.list summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600 }
+.list summary::before { content: "+"; width: 22px; color: var(--accent) }
+.list[open] summary::before { content: "–" }
+.table { border-collapse: collapse; width: 100% }
+.table :is(th, td) { text-align: left; padding: 9px 0; border-top: 1px solid var(--line) }
+.table th { color: var(--muted); font-weight: 400 }
+.table :is(th, td):last-child { text-align: right }
+@media (max-width: 640px) { .next { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
