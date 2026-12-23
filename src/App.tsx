@@ -5,6 +5,7 @@ import { AppProvider, BackendProvider, useApp, useBoot } from './data/app'
 import { applyTheme } from './lib/theme'
 import Admin from './pages/Admin'
 import Blocked from './pages/Blocked'
+import Body from './pages/body/Body'
 import Build from './pages/Build'
 import Friend from './pages/Friend'
 import Friends from './pages/Friends'
@@ -15,6 +16,9 @@ import Progress from './pages/progress/Progress'
 import ProgressExercise from './pages/progress/ProgressExercise'
 import ProgressWorkout, { ProgressOther } from './pages/progress/ProgressWorkout'
 import Schedule from './pages/Schedule'
+import { rememberedShared } from './pages/shared/share'
+import Shared from './pages/shared/Shared'
+import Welcome from './pages/welcome/Welcome'
 import Workouts from './pages/Workouts'
 
 const Loading = () => <div className="centered"><p className="muted" role="status">Loading...</p></div>
@@ -32,6 +36,12 @@ function Theme() {
   return null
 }
 
+/** The first page after logging in: the shared workout someone came for, or else the schedule. */
+function Start() {
+  const id = rememberedShared()
+  return <Navigate to={id ? `/shared/${encodeURIComponent(id)}` : '/schedule'} replace />
+}
+
 function Site() {
   const boot = useBoot()
   if (boot.status === 'loading') return <Loading />
@@ -41,6 +51,7 @@ function Site() {
       <Routes>
         <Route path="/login" element={<Login key="login" mode="login" />} />
         <Route path="/signup" element={<Login key="signup" mode="signup" />} />
+        <Route path="/shared/:id" element={<Shared />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )
@@ -62,9 +73,12 @@ function Site() {
           <Route path="/progress/:exerciseId" element={<ProgressExercise />} />
           <Route path="/friends" element={<Friends />} />
           <Route path="/friends/:uid" element={<Friend />} />
+          <Route path="/body" element={<Body />} />
+          <Route path="/welcome" element={<Welcome />} />
+          <Route path="/shared/:id" element={<Shared />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/admin" element={<Admin />} />
-          <Route path="*" element={<Navigate to="/schedule" replace />} />
+          <Route path="*" element={<Start />} />
         </Route>
       </Routes>
     </AppProvider>

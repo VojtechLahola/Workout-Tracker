@@ -1,0 +1,16 @@
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -.02em }
+.brand svg { width: 26px; color: var(--accent) }
+.message { display: grid; justify-items: start; gap: 12px; max-width: 560px }
+.message > :global(.primary) { margin-top: 8px }
+
+.action { display: grid; gap: 12px }
+.title { margin-bottom: 12px }
+.exercises > li { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 16px; padding: 12px }
+.text { display: grid; line-height: 1.4 }
+.text b { font-size: 17px }
+.note { margin-top: 12px }
+
+/* What to do comes first on a phone. On a computer it stands to the right and stays in view. */
+@media (min-width: 821px) {
+  .action { order: 1; position: sticky; top: 88px }
+}

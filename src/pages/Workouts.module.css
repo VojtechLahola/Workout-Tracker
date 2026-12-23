@@ -14,6 +14,6 @@ article.workout { display: flex; flex-direction: column; gap: 14px; padding: 18p
 .next { display: flex; align-items: center; min-height: 44px; text-decoration: none }
 a.next:hover b { text-decoration: underline }
 .next svg { color: var(--muted) }
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
-.actions > * { padding-inline: 8px }
+.actions { display: flex; flex-wrap: wrap; gap: 8px }
+.actions > * { flex: 1 1 auto; padding-inline: 8px; font-size: 15px }
 @media (max-width: 640px) { .cards { gap: 14px } }

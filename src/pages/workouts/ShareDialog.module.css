@@ -1,0 +1,17 @@
+.dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 20px }
+.dialog::backdrop { background: rgb(0 0 0 / .6) }
+.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px }
+.top { display: flex; align-items: flex-start; gap: 12px }
+.top h2 { padding-top: 8px }
+.top h2:focus { outline: none }
+.link { padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; user-select: all }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px }
+.buttons > * { flex: 1 1 auto }
+.status { font-weight: 600 }
+/* Not display: none, so that screen readers keep watching it. */
+.status:empty { position: absolute }
+.about { padding-left: 20px; font-size: 15px; display: grid; gap: 6px }
+.stop, .more { border-top: 1px solid var(--line) }
+.stop { display: grid; gap: 12px; padding-top: 16px }
+.more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-top: 8px; margin-bottom: -8px }
+button.quiet { color: var(--muted) }

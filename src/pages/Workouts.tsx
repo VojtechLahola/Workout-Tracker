@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Picture } from '../components/Picture'
@@ -6,6 +7,7 @@ import { WEEKDAYS, relativeDate } from '../lib/dates'
 import { plural } from '../lib/format'
 import type { Workout } from '../types'
 import { ReadyMade } from './workouts/ReadyMade'
+import { ShareDialog } from './workouts/ShareDialog'
 import { musclesLabel, startFromCopy } from './workouts/templates'
 import css from './Workouts.module.css'
 
@@ -49,6 +51,7 @@ const SHOWN = 4
 
 function WorkoutCard({ workout }: { workout: Workout }) {
   const { catalog, plan, settings, today } = useApp()
+  const [sharing, setSharing] = useState(false)
   const { id, name, items } = workout
   const next = plan.nextDay(id)
   const days = WEEKDAYS.filter((_, i) => settings.week[i] === id)
@@ -82,8 +85,10 @@ function WorkoutCard({ workout }: { workout: Workout }) {
         <div className={css.actions}>
           <Link className="secondary" to={`/build/${id}`} aria-label={days.length ? `Edit ${name}` : `Choose days for ${name}`}>{days.length ? 'Edit' : 'Choose days'}</Link>
           <Link className="secondary" to="/build" state={{ start: startFromCopy(workout) }} aria-label={`Make a copy of ${name}`}>Make a copy</Link>
+          <button className="secondary" aria-haspopup="dialog" aria-label={`Share ${name}`} onClick={() => setSharing(true)}>Share</button>
         </div>
       </div>
+      {sharing && <ShareDialog workout={workout} onClose={() => setSharing(false)} />}
     </article>
   )
 }
