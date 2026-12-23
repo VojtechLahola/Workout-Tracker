@@ -1,0 +1,9 @@
+.title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px }
+.lifted { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px }
+.lifted strong { font-size: 24px; line-height: 1.2 }
+.lifted small { font-size: 16px; color: var(--muted) }
+.lifted ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0 }
+.lifted li { min-width: 38px; padding: 4px 8px; border-radius: 8px; background: var(--soft); text-align: center; font-weight: 600 }
+.lifted .missed { background: none; color: var(--muted) }
+.none { margin-top: 8px }
+.link { margin: 6px 0 -8px }

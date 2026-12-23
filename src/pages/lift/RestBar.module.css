@@ -1,0 +1,14 @@
+.bar { position: fixed; z-index: 9; bottom: calc(var(--tabbar) + 20px); left: 50%; translate: -50%; width: min(440px, 100%); overflow: hidden; background: var(--card); border: 1px solid var(--edge); border-radius: 16px }
+.bar > :global(.row) { padding: 10px 12px 10px 18px; min-height: 64px; gap: 8px }
+.bar p { display: flex; align-items: baseline; gap: 10px }
+.bar strong { font-size: 30px; line-height: 1.2 }
+.bar button { min-height: 44px; padding: 0 16px }
+.meter { height: 5px; border-radius: 0 }
+.over { background: var(--accent); border-color: var(--accent); color: var(--on) }
+.over strong { font-size: 20px }
+.over button { background: var(--on); color: var(--accent) }
+.over button:focus-visible { outline-color: var(--on) }
+/* Room to scroll the end of the page above the bar */
+.space { height: 48px }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+@media (max-width: 640px) { .bar { bottom: var(--tabbar); width: 100%; border-width: 0; border-radius: 0 } }

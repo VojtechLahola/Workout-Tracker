@@ -16,12 +16,10 @@ export function HowTo({ exercise }: { exercise: Exercise }) {
   }
   return (
     <More title="How to do it" onOpen={load}>
-      {exercise.poses === 2 && (
-        <div className={css.poses}>
-          <figure><Picture id={exercise.id} pose="start" /><figcaption className="muted">Start</figcaption></figure>
-          <figure><Picture id={exercise.id} /><figcaption className="muted">End</figcaption></figure>
-        </div>
-      )}
+      <div className={css.poses}>
+        {exercise.poses === 2 && <figure><Picture id={exercise.id} pose="start" /><figcaption className="muted">Start</figcaption></figure>}
+        <figure><Picture id={exercise.id} />{exercise.poses === 2 && <figcaption className="muted">End</figcaption>}</figure>
+      </div>
       {failed ? <p className="error" role="alert">The instructions could not be loaded. <button className="link" onClick={load}>Try again</button></p>
         : details === undefined ? <p className="muted" role="status">Loading...</p>
         : !details ? <p className="muted">There are no instructions for this exercise.</p>
