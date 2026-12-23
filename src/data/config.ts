@@ -11,4 +11,11 @@ export interface FirebaseConfig {
   messagingSenderId?: string
 }
 
-export const firebaseConfig: FirebaseConfig | null = null
+export const firebaseConfig: FirebaseConfig | null = {
+  apiKey: 'AIzaSyCvterdD5tlHjR7ZJ33aklrvgsgK4cj8NY',
+  authDomain: 'nextload-b3815.firebaseapp.com',
+  projectId: 'nextload-b3815',
+  storageBucket: 'nextload-b3815.firebasestorage.app',
+  messagingSenderId: '937575973802',
+  appId: '1:937575973802:web:2ca66467fe88341875a1d3',
+}
