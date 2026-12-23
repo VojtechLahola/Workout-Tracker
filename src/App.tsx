@@ -1,0 +1,66 @@
+import { useEffect } from 'react'
+import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { Shell } from './components/Shell'
+import { AppProvider, BackendProvider, useApp, useBoot } from './data/app'
+import { applyTheme } from './lib/theme'
+import Build from './pages/Build'
+import Friend from './pages/Friend'
+import Friends from './pages/Friends'
+import Lift from './pages/Lift'
+import Login from './pages/Login'
+import Profile from './pages/Profile'
+import Progress from './pages/Progress'
+import Schedule from './pages/Schedule'
+import Workouts from './pages/Workouts'
+
+const Loading = () => <div className="centered"><p className="muted" role="status">Loading...</p></div>
+const Failed = () => (
+  <div className="centered" role="alert">
+    <h1>Nextload could not start</h1>
+    <p className="muted">Check your connection, then try again.</p>
+    <button className="primary" onClick={() => location.reload()}>Try again</button>
+  </div>
+)
+
+function Theme() {
+  const { theme } = useApp().settings
+  useEffect(() => applyTheme(theme), [theme])
+  return null
+}
+
+function Site() {
+  const boot = useBoot()
+  if (boot.status === 'loading') return <Loading />
+  if (boot.status === 'error') return <Failed />
+  if (!boot.session) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login key="login" mode="login" />} />
+        <Route path="/signup" element={<Login key="signup" mode="signup" />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    )
+  }
+  return (
+    <AppProvider key={boot.session.uid} backend={boot.backend} session={boot.session} loading={<Loading />} failed={() => <Failed />}>
+      <Theme />
+      <Routes>
+        <Route element={<Shell />}>
+          <Route path="/schedule/:date?" element={<Schedule />} />
+          <Route path="/lift/:date/:exerciseId" element={<Lift />} />
+          <Route path="/workouts" element={<Workouts />} />
+          <Route path="/build/:workoutId?" element={<Build />} />
+          <Route path="/progress/:exerciseId?" element={<Progress />} />
+          <Route path="/friends" element={<Friends />} />
+          <Route path="/friends/:uid" element={<Friend />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="*" element={<Navigate to="/schedule" replace />} />
+        </Route>
+      </Routes>
+    </AppProvider>
+  )
+}
+
+export default function App() {
+  return <BackendProvider><HashRouter><Site /></HashRouter></BackendProvider>
+}

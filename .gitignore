@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.env.local
+.firebase/
+
+# RepDB pictures and texts: downloaded by "npm run exercises", never committed.
+# See the RepDB section in README.md.
+public/exercises/
+public/exercises.next/
