@@ -1,0 +1,8 @@
+.start { display: grid; gap: 20px }
+.pictures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px }
+
+@media (max-width: 640px) {
+  .pictures { grid-template-columns: 1fr 1fr }
+  .buttons > * { flex: 1 1 100% }
+}

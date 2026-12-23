@@ -37,6 +37,7 @@ export default function Profile() {
           <div className="stack"><ThemePicker /><ShareSwitch /></div>
           <Account />
         </div>
+        <Link className="link" to="/welcome" state={{ from: '/profile' }}>Show the guide</Link>
       </section>
       <DeleteAccount />
     </>
