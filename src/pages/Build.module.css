@@ -1,8 +1,15 @@
+.top { display: grid; justify-items: start; gap: 6px }
+
 /* Left: search, filter and pictures */
-.picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
-.muscles { display: flex; flex-wrap: wrap; gap: 8px }
-.muscles button { min-height: 44px; border: 0; border-radius: 10px; background: var(--soft); padding: 0 14px; font-size: 15px; font-weight: 600 }
-.muscles [aria-pressed=true], .days [aria-pressed=true] { background: var(--accent); color: var(--on) }
+.picker { scroll-margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
+.filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chips button { flex: none; min-height: 44px; border: 0; border-radius: 10px; background: var(--soft); padding: 0 12px; font-size: 15px; font-weight: 600 }
+.chips button:hover { filter: brightness(1.1) }
+.chips [aria-pressed=true], .days [aria-pressed=true] { background: var(--accent); color: var(--on) }
+.ready { margin-top: 8px }
+.count { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: -8px 0 }
+.nothing { display: grid; justify-items: start; gap: 12px }
 .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px }
 .exercise { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 0 0 10px; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start }
 .exercise img { border-radius: 0 }
@@ -24,21 +31,38 @@ div.panel { padding: 0; display: flex; flex-direction: column; scroll-margin-top
 .replaces { margin-top: 8px }
 .hint { margin-bottom: 12px }
 .list { list-style: none; padding: 0 }
-.chosen { border-top: 1px solid var(--line); padding: 14px 0; display: grid; gap: 8px }
+.chosen { border-top: 1px solid var(--line); padding: 16px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
 .chosen:last-child { padding-bottom: 0 }
-.chosenHead { display: flex; align-items: center; gap: 6px; line-height: 1.3 }
-.up svg { transform: rotate(90deg) }
-.down svg { transform: rotate(-90deg) }
-.steppers { display: flex; flex-wrap: wrap; gap: 6px 10px }
-.steppers > div { display: flex; align-items: center; gap: 4px; font-size: 15px }
-.steppers b { min-width: 22px; text-align: center }
-.weight { display: flex; align-items: center; gap: 10px; font-size: 15px }
-.weight input { width: 92px; height: 44px; background: var(--bg); border: 1px solid var(--edge); border-radius: 10px; padding: 0 12px; font-size: 16px }
+.chosenHead { display: flex; align-items: center; gap: 12px; line-height: 1.3 }
+.chosenHead > :first-child { width: 60px; flex: none; border-radius: 10px }
+/* An icon without a box, so the list stays calm. */
+.quiet { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--muted) }
+.quiet:not(:disabled):hover { background: var(--soft); color: var(--ink) }
+.chosenHead .quiet { margin-right: -10px }
+.steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.steppers > div { display: flex; align-items: center; background: var(--soft); border-radius: 12px; font-size: 14px }
+.steppers span { flex: 1; text-align: center; white-space: nowrap }
+.steppers b { font-size: 17px }
+.steppers button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none }
+.steppers button:not(:disabled):hover { color: var(--accent) }
+:is(.quiet, .steppers button):disabled { opacity: .3; cursor: default }
+.steppers svg { width: 18px }
+.weight { display: flex; align-items: center; font-size: 15px }
+.weight label { display: flex; align-items: center; gap: 8px }
+.weight input { width: 80px; height: 44px; background: var(--bg); border: 1px solid var(--edge); border-radius: 10px; padding: 0 12px; font-size: 16px; font-weight: 600 }
+.weight .quiet:last-child { margin-right: -10px }
+.more { width: 100%; margin-top: 16px }
 
 /* Only on small screens, where the panel comes after the pictures. It sticks until the panel is reached. */
 .bar { display: none }
 @media (max-width: 820px) {
   .bar { display: flex; align-items: center; gap: 12px; position: sticky; bottom: var(--tabbar); margin: 0 -20px; padding: 10px 20px; background: var(--card); border-top: 1px solid var(--line) }
+}
+@media (min-width: 821px) {
+  .columns > * { grid-row: 1 }
+  .picker { grid-column: 1 }
+  .panel { grid-column: 2 }
+  .more { display: none }
 }
 @media (min-width: 821px) and (min-height: 600px) {
   .panel { position: sticky; top: 84px; max-height: calc(100vh - 104px) }
@@ -47,6 +71,9 @@ div.panel { padding: 0; display: flex; flex-direction: column; scroll-margin-top
 }
 @media (max-width: 640px) {
   .pictures { grid-template-columns: 1fr 1fr }
+  /* One row that scrolls sideways to the edge of the screen. The last chip fades out, so you see that there is more. */
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 4px 40px 4px 16px; mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent) }
+  .filters { gap: 0 }
   .scroller { padding: 18px 16px }
   .actions { padding: 16px }
   .bar { margin: 0 -16px; padding-inline: 16px }

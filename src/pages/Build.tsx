@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { WEEKDAYS } from '../lib/dates'
@@ -7,8 +7,9 @@ import { plural } from '../lib/format'
 import type { Exercise, Workout } from '../types'
 import css from './Build.module.css'
 import { ChosenExercise } from './build/ChosenExercise'
-import { newDraft, parseWeight, readDraft, storeDraft, type Draft } from './build/draft'
+import { fillDraft, newDraft, parseWeight, readDraft, storeDraft, type Draft } from './build/draft'
 import { Picker } from './build/Picker'
+import { readStart, TEMPLATES, type Template } from './workouts/templates'
 
 export default function Build() {
   const { workoutId } = useParams()
@@ -39,13 +40,20 @@ function Editor({ workout }: { workout: Workout | undefined }) {
   const [id] = useState(() => workout?.id ?? crypto.randomUUID())
   const storageKey = `nextload-draft-${uid}-${workout?.id ?? 'new'}`
   const [stored] = useState(() => readDraft(storageKey))
-  const [initial] = useState(() => stored ?? newDraft(workout, settings.week))
+  // A ready-made workout or a copy to begin with. Something unsaved is set aside for it, never thrown away.
+  const { state, key: visit } = useLocation()
+  const [start] = useState(() => (workout || stored?.visit === visit ? null : readStart(state)))
+  const [setAside] = useState(() => (start && stored && (stored.name.trim() || stored.items.length) ? stored : null))
+  const [initial] = useState(() => (start ? fillDraft(newDraft(undefined, settings.week), start, visit) : stored ?? newDraft(workout, settings.week)))
   const [draft, setDraft] = useState(initial)
+  /** What the draft was filled in from, and the draft to go back to. */
+  const [filled, setFilled] = useState(() => (start ? { from: start.from, before: setAside } : null))
   const [confirming, setConfirming] = useState(false)
   const save = useAction()
   const { setError } = save
   const panel = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const picker = useRef<HTMLDivElement>(null)
 
   useEffect(() => { if (draft !== initial) storeDraft(storageKey, draft) }, [draft, initial, storageKey])
 
@@ -61,7 +69,7 @@ function Editor({ workout }: { workout: Workout | undefined }) {
   const count = draft.items.length
   const lastCount = useRef(count)
   useEffect(() => {
-    if (count > lastCount.current) scroller.current?.scrollTo(0, scroller.current.scrollHeight)
+    if (count === lastCount.current + 1) scroller.current?.scrollTo(0, scroller.current.scrollHeight)
     lastCount.current = count
   }, [count])
 
@@ -76,7 +84,21 @@ function Editor({ workout }: { workout: Workout | undefined }) {
     return { ...d, items }
   })
 
-  const leave = () => { storeDraft(storageKey, null); void navigate('/workouts') }
+  const fill = (template: Template) => {
+    setFilled({ from: template.name, before: draft })
+    change((d) => fillDraft(d, template))
+    window.scrollTo(0, 0)
+  }
+  const goBack = () => {
+    const before = filled?.before
+    if (before) change(() => ({ ...before, visit }))
+    setFilled(null)
+  }
+
+  const leave = () => {
+    storeDraft(storageKey, filled && filled.before === setAside ? setAside : null)
+    void navigate('/workouts')
+  }
 
   async function saveWorkout() {
     const name = draft.name.trim()
@@ -98,78 +120,94 @@ function Editor({ workout }: { workout: Workout | undefined }) {
     if (await save.run(() => backend.deleteWorkout(uid, id, week))) leave()
   }
 
+  // On a phone the workout comes before the pictures when there is one to look at. On a computer they are side by side.
+  const panelFirst = initial.items.length > 0 || !!filled
+  const pictures = (
+    <div key="picker" className={css.picker} ref={picker}>
+      <Picker exercises={app.exercises} items={draft.items} onToggle={toggle} />
+      {count > 0 && (
+        <div className={css.bar}>
+          <b className="grow">{plural(count, 'exercise')}</b>
+          <button className="primary" onClick={() => { panel.current?.scrollIntoView(); panel.current?.focus({ preventScroll: true }) }}>Review and save</button>
+        </div>
+      )}
+    </div>
+  )
+  const chosen = (
+    <div key="panel" className={`card ${css.panel}`} ref={panel} tabIndex={-1} role="group" aria-label="Your workout">
+      <div className={`stack ${css.scroller}`} ref={scroller}>
+        <label className="field">
+          Workout name
+          <input maxLength={30} autoComplete="off" placeholder="Push day" value={draft.name} onChange={(e) => { const name = e.target.value; change((d) => ({ ...d, name })) }} />
+        </label>
+        <div role="group" aria-labelledby="days">
+          <p id="days" className={css.label}>Days of the week</p>
+          <div className={css.days}>
+            {WEEKDAYS.map((day, i) => <button key={day} aria-label={day} aria-pressed={draft.days.includes(i)} onClick={() => toggleDay(i)}>{day.slice(0, 3)}</button>)}
+          </div>
+          {draft.days.map((i) => {
+            const other = app.workout(settings.week[i] ?? undefined)
+            return other && other.id !== id && <p key={i} className={`muted small ${css.replaces}`}>This replaces {other.name} on {WEEKDAYS[i]}.</p>
+          })}
+        </div>
+        {count ? (
+          <div>
+            {draft.items.some((i) => asksWeight(i.exerciseId)) && <p className={`muted small ${css.hint}`}>Start weight is what you lift the first time. You can leave it empty.</p>}
+            <ul className={css.list}>
+              {draft.items.map((item, index) => (
+                <ChosenExercise
+                  key={item.exerciseId} item={item} exercise={catalog.get(item.exerciseId)} isFirst={index === 0} isLast={index === count - 1}
+                  lastWeight={lastWeight(item.exerciseId)} startWeight={startWeight(item.exerciseId)}
+                  onChange={(next) => change((d) => ({ ...d, items: d.items.map((x) => (x.exerciseId === next.exerciseId ? next : x)) }))}
+                  onStartWeight={(text) => change((d) => ({ ...d, weights: { ...d.weights, [item.exerciseId]: text } }))}
+                  onMove={(by) => move(index, by)}
+                  onRemove={() => change((d) => ({ ...d, items: d.items.filter((x) => x.exerciseId !== item.exerciseId) }))}
+                />
+              ))}
+            </ul>
+            {panelFirst && <button className={`secondary ${css.more}`} onClick={() => picker.current?.scrollIntoView()}>Add more exercises</button>}
+          </div>
+        ) : <p className="muted">Choose exercises by their pictures to add them here.</p>}
+      </div>
+
+      <div className={css.actions}>
+        {save.error && <p className="error" role="alert">{save.error}</p>}
+        {confirming ? (
+          <>
+            <p><b>Delete {workout?.name}?</b> It is also taken out of your week. The weights you already lifted stay in your progress.</p>
+            <button className={`secondary ${css.delete}`} disabled={save.busy} onClick={() => void deleteWorkout()}>Yes, delete it</button>
+            <button className="secondary" autoFocus onClick={() => setConfirming(false)}>Keep it</button>
+          </>
+        ) : (
+          <>
+            <div className="row">
+              <button className="primary grow" disabled={save.busy} onClick={() => void saveWorkout()}>Save workout</button>
+              <button className="secondary" onClick={leave}>Cancel</button>
+            </div>
+            {workout && <button className="secondary" onClick={() => { setError(null); setConfirming(true) }}>Delete workout</button>}
+          </>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <>
-      <div>
+      <div className={css.top}>
         <h1>{workout ? 'Edit workout' : 'Build a workout'}</h1>
-        {stored && <p className="muted">Your unsaved changes are still here.</p>}
+        {stored && !start && !filled && <p className="muted">Your unsaved changes are still here.</p>}
+        {filled && <p className="muted" role="status">Started from {filled.from}. Change what you like and choose your days. Nothing is saved yet.</p>}
+        {filled?.before && <button className="link" onClick={goBack}>{filled.before === setAside ? `Go back to your unsaved ${setAside.name.trim() || 'workout'}` : 'Undo'}</button>}
       </div>
-      <section className="two">
-        <div className={css.picker}>
-          <Picker exercises={app.exercises} items={draft.items} onToggle={toggle} />
-          {count > 0 && (
-            <div className={css.bar}>
-              <b className="grow">{plural(count, 'exercise')}</b>
-              <button className="primary" onClick={() => { panel.current?.scrollIntoView(); panel.current?.focus({ preventScroll: true }) }}>Continue</button>
-            </div>
-          )}
-        </div>
-
-        <div className={`card ${css.panel}`} ref={panel} tabIndex={-1} role="group" aria-label="Your workout">
-          <div className={`stack ${css.scroller}`} ref={scroller}>
-            <label className="field">
-              Workout name
-              <input maxLength={30} autoComplete="off" placeholder="Push day" value={draft.name} onChange={(e) => { const name = e.target.value; change((d) => ({ ...d, name })) }} />
-            </label>
-            <div role="group" aria-labelledby="days">
-              <p id="days" className={css.label}>Days of the week</p>
-              <div className={css.days}>
-                {WEEKDAYS.map((day, i) => <button key={day} aria-label={day} aria-pressed={draft.days.includes(i)} onClick={() => toggleDay(i)}>{day.slice(0, 3)}</button>)}
-              </div>
-              {draft.days.map((i) => {
-                const other = app.workout(settings.week[i] ?? undefined)
-                return other && other.id !== id && <p key={i} className={`muted small ${css.replaces}`}>This replaces {other.name} on {WEEKDAYS[i]}.</p>
-              })}
-            </div>
-            {count ? (
-              <div>
-                {draft.items.some((i) => asksWeight(i.exerciseId)) && <p className={`muted small ${css.hint}`}>Start weight is what you lift the first time. You can leave it empty.</p>}
-                <ul className={css.list}>
-                  {draft.items.map((item, index) => (
-                    <ChosenExercise
-                      key={item.exerciseId} item={item} exercise={catalog.get(item.exerciseId)} isFirst={index === 0} isLast={index === count - 1}
-                      lastWeight={lastWeight(item.exerciseId)} startWeight={startWeight(item.exerciseId)}
-                      onChange={(next) => change((d) => ({ ...d, items: d.items.map((x) => (x.exerciseId === next.exerciseId ? next : x)) }))}
-                      onStartWeight={(text) => change((d) => ({ ...d, weights: { ...d.weights, [item.exerciseId]: text } }))}
-                      onMove={(by) => move(index, by)}
-                      onRemove={() => change((d) => ({ ...d, items: d.items.filter((x) => x.exerciseId !== item.exerciseId) }))}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ) : <p className="muted">Choose exercises by their pictures to add them here.</p>}
-          </div>
-
-          <div className={css.actions}>
-            {save.error && <p className="error" role="alert">{save.error}</p>}
-            {confirming ? (
-              <>
-                <p><b>Delete {workout?.name}?</b> It is also taken out of your week. The weights you already lifted stay in your progress.</p>
-                <button className={`secondary ${css.delete}`} disabled={save.busy} onClick={() => void deleteWorkout()}>Yes, delete it</button>
-                <button className="secondary" autoFocus onClick={() => setConfirming(false)}>Keep it</button>
-              </>
-            ) : (
-              <>
-                <div className="row">
-                  <button className="primary grow" disabled={save.busy} onClick={() => void saveWorkout()}>Save workout</button>
-                  <button className="secondary" onClick={leave}>Cancel</button>
-                </div>
-                {workout && <button className="secondary" onClick={() => { setError(null); setConfirming(true) }}>Delete workout</button>}
-              </>
-            )}
+      {!workout && !panelFirst && (
+        <div>
+          <p id="ready" className={css.label}>Start from a ready-made workout, or choose exercises below</p>
+          <div className={`${css.chips} ${css.ready}`} role="group" aria-labelledby="ready">
+            {TEMPLATES.map((t) => <button key={t.name} onClick={() => fill(t)}>{t.name}</button>)}
           </div>
         </div>
-      </section>
+      )}
+      <section className={`two ${css.columns}`}>{panelFirst ? [chosen, pictures] : [pictures, chosen]}</section>
     </>
   )
 }

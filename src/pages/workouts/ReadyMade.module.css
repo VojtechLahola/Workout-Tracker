@@ -1,0 +1,7 @@
+.list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px }
+.tile { display: grid; grid-template-columns: 96px 1fr 20px; align-items: center; gap: 14px; height: 100%; padding: 10px; background: var(--card); border: 1px solid var(--frame); border-radius: 16px; text-decoration: none }
+.tile:hover { background: var(--soft) }
+.tile > svg { color: var(--muted) }
+.text { display: grid; line-height: 1.4 }
+.text b { font-size: 17px }
+.text span { color: var(--muted); font-size: 14px }
