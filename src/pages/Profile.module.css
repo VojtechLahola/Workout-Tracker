@@ -1,0 +1,20 @@
+span.me { width: 72px; height: 72px; background: var(--accent); color: var(--on); font-size: 26px }
+
+.name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start }
+/* In line with the input, below the label. */
+.name button { height: 48px; margin-top: 29px }
+
+.themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px }
+.theme { background: var(--soft); border: 2px solid var(--line); border-radius: 14px; padding: 8px; font-weight: 600; text-align: left }
+.theme[aria-pressed=true] { border-color: var(--accent) }
+.preview { display: block; border-radius: 8px; padding: 12px; margin-bottom: 8px }
+.preview i { display: block; height: 8px; border-radius: 4px; margin-bottom: 8px }
+.preview i:nth-child(2) { width: 60% }
+.preview i:nth-child(3) { width: 50%; height: 18px; border-radius: 5px; margin: 0 }
+
+/* The button is taller than the track it draws, so it is easy to hit. */
+.switch { position: relative; width: 56px; height: 44px; padding: 0; border: 0; background: none; flex: none }
+.switch::before { content: ''; position: absolute; inset: 6px 0; border-radius: 16px; background: var(--edge); transition: background .15s }
+.switch i { position: absolute; top: 10px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); transition: transform .15s }
+.switch[aria-checked=true]::before { background: var(--accent) }
+.switch[aria-checked=true] i { transform: translateX(24px); background: var(--on) }

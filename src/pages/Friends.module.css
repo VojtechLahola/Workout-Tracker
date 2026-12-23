@@ -1,0 +1,8 @@
+ul.friends { list-style: none; padding-block: 12px }
+.friends li + li { border-top: 1px solid var(--line) }
+.friend { display: flex; align-items: center; gap: 14px; padding: 16px 0; text-decoration: none }
+.friend:hover b { text-decoration: underline }
+.count { font-size: 15px; flex: none }
+.below { margin-top: 8px }
+.request { display: grid; gap: 16px }
+.own { margin-top: 12px }

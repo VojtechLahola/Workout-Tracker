@@ -1,0 +1,4 @@
+button.quiet { color: var(--muted) }
+form.panel { max-width: 520px; margin-top: 8px }
+.text { margin-top: 8px }
+button.danger { background: var(--bad) }

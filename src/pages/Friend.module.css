@@ -1,0 +1,5 @@
+.below { margin-top: 8px }
+.title { margin-bottom: 12px }
+.chartHead { justify-content: space-between }
+.value { flex: none }
+.value::first-letter { text-transform: uppercase }
