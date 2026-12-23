@@ -1,0 +1,55 @@
+# Nextload
+
+A workout tracker for phone and computer. Build your workouts from exercise pictures, plan them on days of the week,
+see how much to lift each time, and watch your progress.
+
+- **Schedule:** your week, today's workout and the weight for every exercise
+- **Workouts:** build a workout from 601 exercises and plan its days
+- **Progress:** what to lift next, day by day, and a graph of done and planned weights
+- **Friends:** add people by username and compare progress
+- **Profile:** four color themes and a switch for what friends can see
+
+## How the weight is calculated
+
+Finish every rep in three workouts in a row and the weight goes up by one step: 2.5 kg for most exercises, 5 kg for
+barbell leg exercises and deadlifts, 2 kg for dumbbells and 4 kg for kettlebells. Miss a rep and the count starts again.
+If you lift another weight than planned, the plan continues from that weight. The code is in
+[`src/lib/progression.ts`](src/lib/progression.ts), its tests are next to it.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 24 or newer.
+
+```sh
+npm install
+npm run dev         # downloads the exercise pictures the first time, then starts the site
+npm test            # unit tests
+npm run test:rules  # security rules and accounts, against the Firebase emulators (needs Java)
+npm run build       # finished site in dist/
+```
+
+## How it is built
+
+React, TypeScript and Vite, with plain CSS. Firebase handles accounts (Authentication) and saved data (Firestore).
+
+| Folder | What is in it |
+| --- | --- |
+| `src/pages` | One file per page, with its own styles |
+| `src/components` | Parts shared by pages, such as the chart |
+| `src/lib` | Weight calculation, dates, themes, the exercise catalog |
+| `src/data` | `backend.ts` describes everything that is saved. `firebase.ts` is the real version, `local.ts` keeps data in the browser |
+| `firestore.rules` | Who may read and write what |
+| `tests` | Tests for the rules and the Firebase version |
+
+The values in `src/data/config.ts` are public by design. They name the Firebase project but give no access;
+`firestore.rules` does that. After changing the rules, publish them with `npx firebase-tools@15 deploy --only firestore`.
+
+Every push to `main` is tested, built and published to GitHub Pages by [`deploy.yml`](.github/workflows/deploy.yml).
+
+## Exercise pictures
+
+Exercise data by [RepDB (repdb.co)](https://repdb.co).
+
+RepDB's license allows using the pictures and texts inside an app with this credit, but not publishing them again as a
+dataset. They are therefore not in this repository. `npm run exercises` downloads them from RepDB and prepares them in
+`public/exercises/`, which git ignores. Please do not commit that folder.
