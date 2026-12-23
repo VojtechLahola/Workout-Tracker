@@ -6,6 +6,9 @@ describe('valueTicks', () => {
   it('uses round steps around the data', () => {
     expect(valueTicks([75, 95])).toEqual([70, 75, 80, 85, 90, 95, 100])
   })
+  it('uses fewer lines on a small screen', () => {
+    expect(valueTicks([75, 95], 3)).toEqual([70, 80, 90, 100])
+  })
   it('works from one light weight to very different weights', () => {
     expect(valueTicks([2])).toEqual([0, 2, 4])
     expect(valueTicks([300, 300])).toEqual([298, 300, 302])

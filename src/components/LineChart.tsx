@@ -18,7 +18,7 @@ export interface ChartSeries {
   planned?: boolean
 }
 
-const LEFT = 58
+const LEFT = 42
 const RIGHT = 18
 const TOP = 30
 const BOTTOM = 34
@@ -62,7 +62,7 @@ export function LineChart({ series, label, today, height }: {
   const first = dates[0]!
   const last = dates.at(-1)!
   const days = daysBetween(first, last)
-  const ticks = valueTicks(shown.flatMap((s) => s.points.map((p) => p.value)))
+  const ticks = valueTicks(shown.flatMap((s) => s.points.map((p) => p.value)), width < 560 ? 3 : 4)
   const low = ticks[0]!
   const high = ticks.at(-1)!
   // A single day stands in the middle.
@@ -74,6 +74,11 @@ export function LineChart({ series, label, today, height }: {
     const before = shown[i - 1]
     // The plan starts where the lifts end.
     return (s.planned && before && !before.planned ? [before.points.at(-1)!, ...s.points] : s.points).map(at)
+  })
+  // A dot for each lift, as long as the dots do not run together.
+  const dots = shown.flatMap((s) => {
+    if (s.planned || (x(s.points.at(-1)!.date) - x(s.points[0]!.date)) / s.points.length < 12) return []
+    return s.points.slice(0, -1).map((p) => ({ ...at(p), color: colorOf(s) }))
   })
   const ends = shown.map((s) => {
     const point = s.points.at(-1)!
@@ -139,14 +144,15 @@ export function LineChart({ series, label, today, height }: {
           {ticks.map((v) => (
             <g key={v}>
               <line x1={LEFT} x2={right} y1={y(v)} y2={y(v)} stroke="var(--line)" />
-              <text x="0" y={y(v) + 5}>{kg(v)} kg</text>
+              <text x="0" y={y(v) + 5}>{kg(v)}</text>
             </g>
           ))}
+          <text x="0" y="16">kg</text>
           {dateTicks(first, last, days ? LEFT : x(first) - 20, right).map((t) => <text key={t.x} x={t.x} y={h - 6}>{t.text}</text>)}
           {border !== null && (
             <>
               <rect x={border} y={TOP} width={right - border} height={bottom - TOP} fill="var(--soft)" opacity=".45" />
-              <text x={doneText} y="16" textAnchor="end">Done</text>
+              {doneText > 64 && <text x={doneText} y="16" textAnchor="end">Done</text>}
               <line x1={border} x2={border} y1={plannedText > border ? 4 : 22} y2={bottom} stroke="var(--muted)" />
             </>
           )}
@@ -157,6 +163,7 @@ export function LineChart({ series, label, today, height }: {
               strokeWidth={s.tone === 'muted' ? 1.5 : 2.5} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.planned ? '3 6' : undefined}
             />
           ))}
+          {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="3.5" fill={p.color} />)}
           {ends.map((p, i) => labels[i]!.far && <line key={i} x1={p.x} y1={p.y} x2={Math.min(p.x, labels[i]!.x)} y2={labels[i]!.y + (labels[i]!.y < p.y ? 4 : -14)} stroke="var(--muted)" />)}
           {/* Rings first, so a dot at the same spot stays visible inside one. */}
           {ends.toSorted((a, b) => Number(b.hollow) - Number(a.hollow)).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={p.hollow ? 6 : 5} fill={p.hollow ? 'var(--card)' : p.color} stroke={p.hollow ? p.color : 'var(--card)'} strokeWidth="2" />)}
