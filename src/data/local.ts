@@ -67,6 +67,7 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
       const handle = cleanUsername(username)
       if (!name.trim()) throw new UserError('Enter your name.')
       if (!USERNAME.test(handle)) throw new UserError('Use 3 to 20 letters, digits or underscores for the username.')
+      if (state.data) throw new UserError('This browser already has an account. Log in instead.')
       commit({
         session: { uid: UID, email },
         data: { profile: { uid: UID, name: name.trim(), username: handle, share: true, createdAt: Date.now() }, settings: DEFAULT_SETTINGS, workouts: [], logs: [] },
