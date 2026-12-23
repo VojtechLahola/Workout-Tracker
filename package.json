@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:rules": "firebase emulators:exec --only firestore,auth --project demo-nextload \"vitest run --config vitest.rules.config.ts\""
+    "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore,auth --project demo-nextload \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
     "firebase": "^13.5.1",

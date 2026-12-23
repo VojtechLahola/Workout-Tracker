@@ -1,0 +1,240 @@
+import { readFileSync } from 'node:fs'
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
+import {
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch, type Firestore,
+} from 'firebase/firestore'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+
+// Ann and Ben are friends. Cat asked Ann. Dan is a stranger. Eve is Ann's friend but does not share.
+const profile = (username: string, share = true) => ({ name: username, username, share, createdAt: 1 })
+const workout = (id = 'w1') => ({ id, name: 'Push', createdAt: 1, items: [{ exerciseId: 'bench', sets: 3, reps: 8 }] })
+const log = (date = '2026-12-01') => ({
+  date, workoutId: 'w1', name: 'Push', items: workout().items,
+  entries: { bench: { weight: 62.5, target: 8, sets: [{ reps: 8, done: true }] } },
+})
+const request = (from: string, to: string) => ({ users: [from, to].sort(), from, status: 'pending', createdAt: 1 })
+
+let env: RulesTestEnvironment
+const as = (uid: string) => env.authenticatedContext(uid).firestore() as unknown as Firestore
+const nobody = () => env.unauthenticatedContext().firestore() as unknown as Firestore
+
+function signUp(db: Firestore, uid: string, username: string, data: object = profile(username)) {
+  const batch = writeBatch(db)
+  batch.set(doc(db, 'usernames', username), { uid })
+  batch.set(doc(db, 'profiles', uid), data)
+  return batch.commit()
+}
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-nextload-rules',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  })
+})
+afterAll(() => env?.cleanup())
+beforeEach(async () => {
+  await env.clearFirestore()
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore
+    for (const uid of ['ann', 'ben', 'cat', 'dan', 'eve']) {
+      await signUp(db, uid, `${uid}_1`, profile(`${uid}_1`, uid !== 'eve'))
+      await setDoc(doc(db, 'users', uid), { theme: 'forest' })
+      await setDoc(doc(db, 'users', uid, 'workouts', 'w1'), workout())
+      await setDoc(doc(db, 'users', uid, 'logs', '2026-12-01'), log())
+    }
+    await setDoc(doc(db, 'friendships', 'ann_ben'), { ...request('ann', 'ben'), status: 'accepted' })
+    await setDoc(doc(db, 'friendships', 'ann_cat'), request('cat', 'ann'))
+    await setDoc(doc(db, 'friendships', 'ann_eve'), { ...request('ann', 'eve'), status: 'accepted' })
+  })
+})
+
+describe('profiles and usernames', () => {
+  it('can be opened by signed-in people, not listed', async () => {
+    await assertSucceeds(getDoc(doc(as('dan'), 'profiles', 'ann')))
+    await assertSucceeds(getDoc(doc(as('dan'), 'usernames', 'ann_1')))
+    await assertSucceeds(getDoc(doc(as('dan'), 'usernames', 'free')))
+    await assertFails(getDoc(doc(nobody(), 'profiles', 'ann')))
+    await assertFails(getDoc(doc(nobody(), 'usernames', 'ann_1')))
+    await assertFails(getDocs(collection(as('dan'), 'profiles')))
+    await assertFails(getDocs(collection(as('dan'), 'usernames')))
+  })
+
+  it('are created together', async () => {
+    await assertSucceeds(signUp(as('new'), 'new', 'new_1'))
+    await assertFails(setDoc(doc(as('new2'), 'profiles', 'new2'), profile('new_2')))
+    await assertFails(setDoc(doc(as('new2'), 'usernames', 'new_2'), { uid: 'new2' }))
+  })
+
+  it('must agree with each other', async () => {
+    const db = as('new')
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'usernames', 'new_1'), { uid: 'new' })
+    batch.set(doc(db, 'profiles', 'new'), profile('other'))
+    await assertFails(batch.commit())
+    await assertFails(signUp(as('new'), 'someone', 'new_1'))
+    await assertFails(setDoc(doc(as('ann'), 'usernames', 'second'), { uid: 'ann' }))
+  })
+
+  it('do not let you take the username of someone else', async () => {
+    await assertFails(signUp(as('new'), 'new', 'ann_1'))
+    await assertFails(setDoc(doc(as('new'), 'profiles', 'new'), profile('ann_1')))
+    await assertFails(setDoc(doc(as('dan'), 'usernames', 'ann_1'), { uid: 'dan' }))
+    await assertFails(deleteDoc(doc(as('dan'), 'usernames', 'ann_1')))
+  })
+
+  it('check every field', async () => {
+    const bad: object[] = [
+      { ...profile('new_1'), name: '' }, { ...profile('new_1'), name: 'x'.repeat(41) }, { ...profile('new_1'), share: 'yes' },
+      { ...profile('new_1'), createdAt: 'now' }, { ...profile('new_1'), email: 'a@b.c' }, { username: 'new_1' },
+    ]
+    for (const data of bad) await assertFails(signUp(as('new'), 'new', 'new_1', data))
+    for (const username of ['ab', 'Upper', 'with-dash', 'x'.repeat(21)]) await assertFails(signUp(as('new'), 'new', username))
+    await assertSucceeds(signUp(as('new'), 'new', 'new_1', { ...profile('new_1'), name: 'x'.repeat(40) }))
+  })
+
+  it('let the owner change the name and sharing only', async () => {
+    await assertSucceeds(updateDoc(doc(as('ann'), 'profiles', 'ann'), { name: 'Anna', share: false }))
+    await assertFails(updateDoc(doc(as('ann'), 'profiles', 'ann'), { username: 'free' }))
+    await assertFails(updateDoc(doc(as('ann'), 'profiles', 'ann'), { createdAt: 2 }))
+    await assertFails(updateDoc(doc(as('ann'), 'profiles', 'ann'), { name: deleteField() }))
+    await assertFails(updateDoc(doc(as('ben'), 'profiles', 'ann'), { name: 'Hacked' }))
+  })
+
+  it('are deleted together, by the owner', async () => {
+    const remove = (db: Firestore) => {
+      const batch = writeBatch(db)
+      batch.delete(doc(db, 'usernames', 'ann_1'))
+      batch.delete(doc(db, 'profiles', 'ann'))
+      return batch.commit()
+    }
+    await assertFails(deleteDoc(doc(as('ann'), 'usernames', 'ann_1')))
+    await assertFails(deleteDoc(doc(as('ann'), 'profiles', 'ann')))
+    await assertFails(remove(as('ben')))
+    await assertSucceeds(remove(as('ann')))
+  })
+})
+
+describe('private data', () => {
+  it('belongs to its owner', async () => {
+    const db = as('ann')
+    await assertSucceeds(getDoc(doc(db, 'users', 'ann')))
+    await assertSucceeds(setDoc(doc(db, 'users', 'ann'), { theme: 'light', week: Array(7).fill(null), startWeights: { bench: 20 } }))
+    await assertSucceeds(getDocs(collection(db, 'users/ann/workouts')))
+    await assertSucceeds(setDoc(doc(db, 'users/ann/workouts/w2'), workout('w2')))
+    await assertSucceeds(deleteDoc(doc(db, 'users/ann/workouts/w1')))
+    await assertSucceeds(setDoc(doc(db, 'users/ann/logs/2026-12-02'), log('2026-12-02')))
+    await assertSucceeds(deleteDoc(doc(db, 'users/ann/logs/2026-12-01')))
+  })
+
+  it('is closed to a friend, a stranger and visitors', async () => {
+    for (const db of [as('ben'), as('dan'), nobody()]) {
+      await assertFails(getDoc(doc(db, 'users', 'ann')))
+      await assertFails(setDoc(doc(db, 'users', 'ann'), { theme: 'light' }))
+      await assertFails(getDoc(doc(db, 'users/ann/workouts/w1')))
+      await assertFails(getDocs(collection(db, 'users/ann/workouts')))
+      await assertFails(setDoc(doc(db, 'users/ann/workouts/w1'), workout()))
+      await assertFails(setDoc(doc(db, 'users/ann/logs/2026-12-01'), log()))
+      await assertFails(deleteDoc(doc(db, 'users/ann/logs/2026-12-01')))
+    }
+  })
+
+  it('has checked types and sizes', async () => {
+    const db = as('ann')
+    for (const bad of [{ theme: 'pink' }, { week: [null] }, { week: 'x' }, { startWeights: [] }, { extra: 1 }]) {
+      await assertFails(setDoc(doc(db, 'users', 'ann'), bad))
+    }
+    const items = (n: number) => Array(n).fill(workout().items[0])
+    await assertSucceeds(setDoc(doc(db, 'users/ann/workouts/w1'), { ...workout(), items: items(40) }))
+    for (const bad of [{ items: items(41) }, { items: {} }, { id: 'other' }, { name: '' }, { name: 'x'.repeat(61) }, { createdAt: 'x' }, { extra: 1 }]) {
+      await assertFails(setDoc(doc(db, 'users/ann/workouts/w1'), { ...workout(), ...bad }))
+    }
+    for (const bad of [{ date: '2026-12-03' }, { items: items(41) }, { entries: [] }, { workoutId: 5 }, { name: 1 }, { extra: 1 }]) {
+      await assertFails(setDoc(doc(db, 'users/ann/logs/2026-12-01'), { ...log(), ...bad }))
+    }
+    await assertFails(setDoc(doc(db, 'users/ann/logs/today'), log('today')))
+  })
+})
+
+describe('logs of a friend', () => {
+  const canRead = async (reader: string, owner: string) => {
+    await assertSucceeds(getDoc(doc(as(reader), 'users', owner, 'logs', '2026-12-01')))
+    await assertSucceeds(getDocs(collection(as(reader), 'users', owner, 'logs')))
+  }
+  const cannotRead = async (db: Firestore, owner: string) => {
+    await assertFails(getDoc(doc(db, 'users', owner, 'logs', '2026-12-01')))
+    await assertFails(getDocs(collection(db, 'users', owner, 'logs')))
+  }
+  it('are open to an accepted friend, both ways', async () => {
+    await canRead('ben', 'ann')
+    await canRead('ann', 'ben')
+  })
+  it('are closed to a stranger and to visitors', async () => {
+    await cannotRead(as('dan'), 'ann')
+    await cannotRead(nobody(), 'ann')
+  })
+  it('are closed while the request is pending, both ways', async () => {
+    await cannotRead(as('cat'), 'ann')
+    await cannotRead(as('ann'), 'cat')
+  })
+  it('are closed when the owner does not share', async () => {
+    await cannotRead(as('ann'), 'eve')
+    await canRead('eve', 'ann')
+  })
+  it('close when sharing stops or the friendship ends', async () => {
+    await updateDoc(doc(as('ann'), 'profiles', 'ann'), { share: false })
+    await cannotRead(as('ben'), 'ann')
+    await deleteDoc(doc(as('ann'), 'friendships', 'ann_ben'))
+    await cannotRead(as('ann'), 'ben')
+  })
+})
+
+describe('friendships', () => {
+  const ref = (db: Firestore, id: string) => doc(db, 'friendships', id)
+
+  it('can be read by the two people only', async () => {
+    await assertSucceeds(getDoc(ref(as('ben'), 'ann_ben')))
+    await assertFails(getDoc(ref(as('dan'), 'ann_ben')))
+    const of = (reader: string, uid: string) => getDocs(query(collection(as(reader), 'friendships'), where('users', 'array-contains', uid)))
+    expect((await assertSucceeds(of('ann', 'ann'))).size).toBe(3)
+    await assertFails(of('dan', 'ann'))
+    await assertFails(getDocs(collection(as('ann'), 'friendships')))
+  })
+
+  it('start as a request from yourself', async () => {
+    const good = request('dan', 'ann')
+    const bad: [string, object][] = [
+      ['dan_ann', { ...good, users: ['dan', 'ann'] }],
+      ['ann_dan', { ...good, status: 'accepted' }],
+      ['ann_dan', { ...good, from: 'ann' }],
+      ['ann_dan', { ...good, extra: 1 }],
+      ['ann_dan', { ...good, createdAt: 'x' }],
+      ['ann_dan', { ...good, users: ['ann', 'dan', 'eve'] }],
+      ['ben_cat', request('ben', 'cat')],
+      ['dan_dan', { ...good, users: ['dan', 'dan'] }],
+      ['dan_ghost', request('dan', 'ghost')],
+    ]
+    for (const [id, data] of bad) await assertFails(setDoc(ref(as('dan'), id), data))
+    await assertSucceeds(setDoc(ref(as('dan'), 'ann_dan'), good))
+  })
+
+  it('are accepted by the other person only', async () => {
+    await assertFails(updateDoc(ref(as('cat'), 'ann_cat'), { status: 'accepted' }))
+    await assertFails(updateDoc(ref(as('dan'), 'ann_cat'), { status: 'accepted' }))
+    await assertFails(updateDoc(ref(as('ann'), 'ann_cat'), { status: 'accepted', from: 'ann' }))
+    await assertFails(updateDoc(ref(as('ann'), 'ann_cat'), { status: 'other' }))
+    await assertSucceeds(updateDoc(ref(as('ann'), 'ann_cat'), { status: 'accepted' }))
+    await assertFails(updateDoc(ref(as('ann'), 'ann_cat'), { status: 'pending' }))
+  })
+
+  it('can be deleted by either person', async () => {
+    await assertFails(deleteDoc(ref(as('dan'), 'ann_cat')))
+    await assertSucceeds(deleteDoc(ref(as('cat'), 'ann_cat')))
+    await assertSucceeds(deleteDoc(ref(as('ben'), 'ann_ben')))
+  })
+})
+
+it('denies everything else', async () => {
+  await assertFails(getDoc(doc(as('ann'), 'other/x')))
+  await assertFails(setDoc(doc(as('ann'), 'other/x'), { a: 1 }))
+  await assertFails(setDoc(doc(as('ann'), 'users/ann/other/x'), { a: 1 }))
+})

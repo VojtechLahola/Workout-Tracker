@@ -1,0 +1,96 @@
+rules_version = '2';
+
+// Everything not allowed here is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function text(value, max) { return value is string && value.size() > 0 && value.size() <= max; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function profilePath(uid) { return /databases/$(database)/documents/profiles/$(uid); }
+    function usernamePath(name) { return /databases/$(database)/documents/usernames/$(name); }
+
+    // The public part of an account. It can be opened by id, never listed.
+    match /profiles/{uid} {
+      function valid(p) {
+        return p.keys().hasOnly(['name', 'username', 'share', 'createdAt'])
+          && text(p.name, 40) && p.username is string && p.share is bool && p.createdAt is int;
+      }
+      allow get: if signedIn();
+      // A profile and its username are always created and deleted together.
+      allow create: if isMe(uid) && valid(request.resource.data)
+        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
+      allow update: if isMe(uid) && valid(request.resource.data) && changed().hasOnly(['name', 'share']);
+      allow delete: if isMe(uid) && !existsAfter(usernamePath(resource.data.username));
+    }
+
+    // Says who has a username. The username is the document id, so it can only be taken once.
+    match /usernames/{username} {
+      allow get: if signedIn();
+      allow create: if signedIn() && username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data == { 'uid': request.auth.uid }
+        && getAfter(profilePath(request.auth.uid)).data.username == username;
+      allow delete: if isMe(resource.data.uid) && !existsAfter(profilePath(request.auth.uid));
+    }
+
+    // Private settings.
+    match /users/{uid} {
+      function validSettings(s) {
+        return s.keys().hasOnly(['theme', 'week', 'startWeights'])
+          && s.get('theme', 'midnight') in ['midnight', 'graphite', 'forest', 'light']
+          && (!('week' in s) || (s.week is list && s.week.size() == 7))
+          && (!('startWeights' in s) || (s.startWeights is map && s.startWeights.size() <= 1000));
+      }
+      allow read, delete: if isMe(uid);
+      allow create, update: if isMe(uid) && validSettings(request.resource.data);
+
+      match /workouts/{id} {
+        function validWorkout(w) {
+          return w.keys().hasOnly(['id', 'name', 'items', 'createdAt'])
+            && w.id == id && text(w.id, 64) && text(w.name, 60) && w.createdAt is int
+            && w.items is list && w.items.size() <= 40;
+        }
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid) && validWorkout(request.resource.data);
+      }
+
+      match /logs/{date} {
+        function validLog(l) {
+          return l.keys().hasOnly(['date', 'workoutId', 'name', 'items', 'entries'])
+            && l.date == date && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && text(l.workoutId, 64) && text(l.name, 60)
+            && l.items is list && l.items.size() <= 40
+            && l.entries is map && l.entries.size() <= 40;
+        }
+        // Friends may look while the owner shares. A missing document makes this false.
+        function sharedWithMe() {
+          let me = request.auth.uid;
+          let id = me < uid ? me + '_' + uid : uid + '_' + me;
+          return get(profilePath(uid)).data.share == true
+            && get(/databases/$(database)/documents/friendships/$(id)).data.status == 'accepted';
+        }
+        allow read: if isMe(uid) || (signedIn() && sharedWithMe());
+        allow create, update: if isMe(uid) && validLog(request.resource.data);
+        allow delete: if isMe(uid);
+      }
+    }
+
+    // One document per pair. The id is both uids, smallest first, so a pair can not have two.
+    match /friendships/{id} {
+      function validRequest(f) {
+        return f.keys().hasOnly(['users', 'from', 'status', 'createdAt'])
+          && f.users is list && f.users.size() == 2
+          && f.users[0] < f.users[1] && id == f.users[0] + '_' + f.users[1]
+          && f.from == request.auth.uid && f.from in f.users
+          && f.status == 'pending' && f.createdAt is int
+          && exists(profilePath(f.users[0])) && exists(profilePath(f.users[1]));
+      }
+      allow read, delete: if signedIn() && request.auth.uid in resource.data.users;
+      allow create: if signedIn() && validRequest(request.resource.data);
+      // Only the person who was asked can accept, and nothing else can change.
+      allow update: if signedIn() && request.auth.uid in resource.data.users
+        && request.auth.uid != resource.data.from
+        && changed().hasOnly(['status']) && request.resource.data.status == 'accepted';
+    }
+  }
+}
