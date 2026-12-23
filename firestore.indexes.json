@@ -3,6 +3,7 @@
   "fieldOverrides": [
     { "collectionGroup": "users", "fieldPath": "startWeights", "indexes": [] },
     { "collectionGroup": "workouts", "fieldPath": "items", "indexes": [] },
+    { "collectionGroup": "shared", "fieldPath": "items", "indexes": [] },
     { "collectionGroup": "logs", "fieldPath": "items", "indexes": [] },
     { "collectionGroup": "logs", "fieldPath": "entries", "indexes": [] }
   ]

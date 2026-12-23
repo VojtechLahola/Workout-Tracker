@@ -309,3 +309,59 @@ describe('offensive names', () => {
     await assertSucceeds(updateDoc(doc(as('dan'), 'profiles', 'dan'), { name }))
   })
 })
+
+describe('measurements', () => {
+  const path = 'users/ann/measurements/2026-12-01'
+  const day = { date: '2026-12-01', weight: 80.5 }
+  it('are only for their owner, also with friends', async () => {
+    await assertSucceeds(setDoc(doc(as('ann'), path), { ...day, waist: 82, chest: 100, hips: 95, arm: 35, thigh: 55 }))
+    await assertSucceeds(getDocs(collection(as('ann'), 'users/ann/measurements')))
+    for (const db of [as('ben'), as('dan'), nobody()]) {
+      await assertFails(getDoc(doc(db, path)))
+      await assertFails(getDocs(collection(db, 'users/ann/measurements')))
+      await assertFails(setDoc(doc(db, path), day))
+      await assertFails(deleteDoc(doc(db, path)))
+    }
+    await assertSucceeds(deleteDoc(doc(as('ann'), path)))
+  })
+  it('have checked values', async () => {
+    for (const bad of [{ date: '2026-12-01' }, { weight: 80 }, { ...day, date: '2026-12-02' }, { ...day, weight: 0 }, { ...day, weight: '80' }, { ...day, waist: 501 }, { ...day, mood: 1 }]) {
+      await assertFails(setDoc(doc(as('ann'), path), bad))
+    }
+  })
+})
+
+describe('shared workouts', () => {
+  const share = (over = {}) => ({ workoutId: 'w1', owner: 'ann', by: 'ann_1', name: 'Push', items: workout().items, createdAt: 1, ...over })
+  const byAnn = () => env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore() as unknown as Firestore, 'shared/s1'), share()))
+
+  it('are open to everyone with the link, but only the owner can list them', async () => {
+    await assertSucceeds(setDoc(doc(as('ann'), 'shared/s1'), share()))
+    for (const db of [as('dan'), nobody()]) {
+      await assertSucceeds(getDoc(doc(db, 'shared/s1')))
+      await assertSucceeds(getDoc(doc(db, 'shared/missing')))
+      await assertFails(getDocs(collection(db, 'shared')))
+      await assertFails(getDocs(query(collection(db, 'shared'), where('owner', '==', 'ann'))))
+    }
+    await assertSucceeds(getDocs(query(collection(as('ann'), 'shared'), where('owner', '==', 'ann'))))
+  })
+  it('can only be changed by the owner, under their own name', async () => {
+    await byAnn()
+    await assertSucceeds(setDoc(doc(as('ann'), 'shared/s1'), share({ name: 'Push 2' })))
+    await assertFails(setDoc(doc(as('dan'), 'shared/s1'), share({ owner: 'dan', by: 'dan_1' })))
+    await assertFails(setDoc(doc(as('dan'), 'shared/s2'), share()))
+    await assertFails(deleteDoc(doc(as('dan'), 'shared/s1')))
+    await assertFails(setDoc(doc(nobody(), 'shared/s2'), share()))
+    for (const bad of [{ by: 'Someone else' }, { name: '' }, { name: 'fuck' }, { items: [] }, { items: Array(41).fill(1) }, { items: 'x' }, { extra: 1 }]) {
+      await assertFails(setDoc(doc(as('ann'), 'shared/s2'), share(bad)))
+    }
+    await assertSucceeds(deleteDoc(doc(as('ann'), 'shared/s1')))
+  })
+  it('are hidden when the owner is blocked', async () => {
+    await byAnn()
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore() as unknown as Firestore, 'blocks/ann'), { by: 'x', createdAt: 1 }))
+    await assertFails(getDoc(doc(nobody(), 'shared/s1')))
+    await assertFails(setDoc(doc(as('ann'), 'shared/s2'), share()))
+    await assertSucceeds(deleteDoc(doc(as('ann'), 'shared/s1')))
+  })
+})
