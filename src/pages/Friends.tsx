@@ -1,68 +1,108 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Icon } from '../components/Icon'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { cleanUsername } from '../data/backend'
-import { mondayOf } from '../lib/dates'
 import { initial } from '../lib/format'
 import type { Friendship, Profile } from '../types'
 import styles from './Friends.module.css'
 import { Field } from './people/Field'
-import { finishedLogs, whenLabel } from './people/friendStats'
-import { useFriendLogs, useFriendships } from './people/useFriends'
+import { agoLabel, byCount, finishedLogs, workoutsThisWeek } from './people/friendStats'
+import { OwnUsername } from './people/OwnUsername'
+import { useAllFriendLogs, useFriendships, type FriendLogs } from './people/useFriends'
 
 export default function Friends() {
   const { friendships, failed } = useFriendships()
   const list = friendships ?? []
-  const friends = list.filter((f) => f.status === 'accepted').sort((a, b) => a.profile.name.localeCompare(b.profile.name))
+  const friends = list.filter((f) => f.status === 'accepted').map((f) => f.profile).sort((a, b) => a.name.localeCompare(b.name))
   const incoming = list.filter((f) => f.status === 'incoming')
   const outgoing = list.filter((f) => f.status === 'outgoing')
+  const logs = useAllFriendLogs(friends)
+  if (!friendships) {
+    return (
+      <>
+        <h1>Friends</h1>
+        {failed ? <p className="error" role="alert">Your friends could not be loaded. Check your connection and open the page again.</p>
+          : <p className="muted" role="status">Loading...</p>}
+      </>
+    )
+  }
+  const requests = incoming.length > 0 && (
+    <div className="card stack">
+      <h2>{incoming.length === 1 ? 'Friend request' : `${incoming.length} friend requests`}</h2>
+      {incoming.map((f) => <Request key={f.id} request={f} />)}
+    </div>
+  )
+  const add = <AddFriend outgoing={outgoing} quiet={incoming.length > 0} />
   return (
     <>
-      <h1>Friends</h1>
-      <section className="two">
-        {friends.length > 0
-          ? <ul className={`card ${styles.friends}`}>{friends.map((f) => <FriendRow key={f.id} friend={f.profile} />)}</ul>
-          : (
-            <div className="card">
-              {failed ? <p className="error" role="alert">Your friends could not be loaded. Check your connection and open the page again.</p>
-                : !friendships ? <p className="muted" role="status">Loading...</p>
-                : <><h2>No friends yet</h2><p className={`muted ${styles.below}`}>Add a friend by username, or send them yours. Then you can see each other's workouts and compare lifts.</p></>}
-            </div>
-          )}
-        <div className="stack">
-          <AddFriend outgoing={outgoing} />
-          {incoming.length > 0 && (
-            <div className="card stack">
-              <h2>{incoming.length === 1 ? 'Friend request' : 'Friend requests'}</h2>
-              {incoming.map((f) => <Request key={f.id} request={f} />)}
-            </div>
-          )}
-          <OwnUsername />
-        </div>
+      <section className="head">
+        <h1>Friends</h1>
+        {!friends.length && <p className={`muted ${styles.intro}`}>Train with someone you know. You see how often they work out, and compare your best lifts.</p>}
       </section>
+      {friends.length === 0 ? <section className={`stack ${styles.first}`}>{requests}{add}</section> : (
+        <section className="two">
+          <div className="stack">
+            {requests}
+            <ul className="rows">{friends.map((f) => <FriendRow key={f.uid} friend={f} logs={logs[f.uid]} />)}</ul>
+            <ThisWeek friends={friends} logs={logs} />
+          </div>
+          {add}
+        </section>
+      )}
     </>
   )
 }
 
-function FriendRow({ friend }: { friend: Profile }) {
+function FriendRow({ friend, logs }: { friend: Profile; logs: FriendLogs }) {
   const { today } = useApp()
-  const { logs, failed } = useFriendLogs(friend)
-  const finished = finishedLogs(logs ?? [])
-  const last = finished[0]
-  const thisWeek = finished.filter((l) => l.date >= mondayOf(today)).length
-  const text = failed ? 'Workouts could not be loaded'
+  const shared = Array.isArray(logs) ? logs : []
+  const last = finishedLogs(shared)[0]
+  const count = workoutsThisWeek(shared, today)
+  const text = logs === 'failed' ? 'Workouts could not be loaded'
     : logs === undefined ? 'Loading...'
     : logs === null ? 'Does not share progress'
-    : last ? `${last.name}, ${whenLabel(last.date, today)}` : 'No workouts yet'
+    : last ? `${last.name}, ${agoLabel(last.date, today)}` : 'No workouts yet'
   return (
     <li>
       <Link className={styles.friend} to={`/friends/${friend.uid}`}>
         <span className="avatar" aria-hidden="true">{initial(friend.name)}</span>
-        <span className="grow"><b>{friend.name}</b><br /><span className="muted">{text}</span></span>
-        {last && <span className={`muted ${styles.count}`}>{thisWeek || 'None'} this week</span>}
+        <span><b className={styles.name}>{friend.name}</b><span className={`muted ${styles.last}`}>{text}</span></span>
+        {count > 0 && <span className={styles.count}><b className="num">{count}</b> <span className="muted">this week</span></span>}
+        <Icon name="right" />
       </Link>
     </li>
+  )
+}
+
+/** Workouts since Monday, you next to everyone who shares. */
+function ThisWeek({ friends, logs }: { friends: Profile[]; logs: Record<string, FriendLogs> }) {
+  const { uid, logs: mine, today } = useApp()
+  const sharing = friends.flatMap((f) => {
+    const theirs = logs[f.uid]
+    return Array.isArray(theirs) ? [{ uid: f.uid, name: f.name, count: workoutsThisWeek(theirs, today) }] : []
+  })
+  // Waits for everyone, so the order does not jump.
+  if (!sharing.length || friends.some((f) => logs[f.uid] === undefined)) return null
+  const people = byCount([{ uid, name: 'You', count: workoutsThisWeek(mine, today) }, ...sharing])
+  const most = people[0]!.count
+  return (
+    <div className="card">
+      <h2>This week</h2>
+      <p className="muted">{most ? 'Workouts done since Monday' : 'Nobody has worked out since Monday. You can be the first.'}</p>
+      {most > 0 && (
+        <ol className={styles.week}>
+          {people.map((p) => (
+            <li key={p.uid} className={p.uid === uid ? styles.me : undefined}>
+              <b className={styles.name}>{p.name}</b>
+              <div className="meter" aria-hidden="true"><i style={{ width: `${(p.count / most) * 100}%` }} /></div>
+              <b className="num">{p.count}</b>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   )
 }
 
@@ -71,27 +111,27 @@ function Request({ request: { id, status, profile } }: { request: Friendship }) 
   const { run, busy, error } = useAction()
   const remove = () => void run(() => backend.removeFriend(uid, id))
   return (
-    <div className={styles.request}>
-      <div className="row">
+    <div>
+      <div className={`row ${status === 'incoming' ? styles.request : ''}`}>
         <span className="avatar" aria-hidden="true">{initial(profile.name)}</span>
         <div className="grow">
           <b>{profile.name}</b>
           <p className="muted">{status === 'incoming' ? `${profile.username} wants to be friends` : 'Waiting for an answer'}</p>
         </div>
-        {status === 'outgoing' && <button className="secondary" disabled={busy} onClick={remove} aria-label={`Withdraw request to ${profile.name}`}>Withdraw</button>}
+        {status === 'outgoing' ? <button className="secondary" disabled={busy} onClick={remove} aria-label={`Withdraw request to ${profile.name}`}>Withdraw</button> : (
+          <div className={`row ${styles.answers}`}>
+            <button className="primary grow" disabled={busy} onClick={() => void run(() => backend.acceptFriend(uid, id))} aria-label={`Accept ${profile.name}`}>Accept</button>
+            <button className="secondary grow" disabled={busy} onClick={remove} aria-label={`Decline ${profile.name}`}>Decline</button>
+          </div>
+        )}
       </div>
-      {status === 'incoming' && (
-        <div className="row">
-          <button className="primary grow" disabled={busy} onClick={() => void run(() => backend.acceptFriend(uid, id))} aria-label={`Accept ${profile.name}`}>Accept</button>
-          <button className="secondary grow" disabled={busy} onClick={remove} aria-label={`Decline ${profile.name}`}>Decline</button>
-        </div>
-      )}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   )
 }
 
-function AddFriend({ outgoing }: { outgoing: Friendship[] }) {
+/** `quiet`: something else on the page is more important than this form. */
+function AddFriend({ outgoing, quiet }: { outgoing: Friendship[]; quiet: boolean }) {
   const { backend, uid } = useApp()
   const { run, busy, error, setError } = useAction()
   const [username, setUsername] = useState('')
@@ -108,38 +148,15 @@ function AddFriend({ outgoing }: { outgoing: Friendship[] }) {
   }
   return (
     <div className="card stack">
-      <form className="stack" noValidate onSubmit={(e) => void submit(e)}>
-        <h2>Add a friend</h2>
-        <Field label="Username" hint="Your friend finds it on their Friends page." autoComplete="off" autoCapitalize="none" spellCheck={false}
+      <h2>Add a friend</h2>
+      <form className={styles.add} noValidate onSubmit={(e) => void submit(e)}>
+        <Field label="Their username" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send"
           value={username} error={error} onChange={(e) => { setUsername(e.target.value); setError(null) }} />
-        <button className="primary" disabled={busy}>Send request</button>
+        <button className={quiet ? 'secondary' : 'primary'} disabled={busy}>Send request</button>
       </form>
       <p role="status" hidden={!sent}>{sent && `Request sent to ${asked}.`}</p>
       {outgoing.map((f) => <Request key={f.id} request={f} />)}
-    </div>
-  )
-}
-
-function OwnUsername() {
-  const { username } = useApp().profile
-  const [message, setMessage] = useState('')
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(username)
-      setMessage('Copied.')
-    } catch {
-      setMessage('Copying is blocked here. Select the username and copy it yourself.')
-    }
-  }
-  return (
-    <div className="card">
-      <h2>Your username</h2>
-      <p className={`muted ${styles.below}`}>Send it to friends so they can add you.</p>
-      <div className={`row ${styles.own}`}>
-        <b className="grow">{username}</b>
-        <button className="secondary" onClick={() => void copy()} aria-label="Copy username">Copy</button>
-      </div>
-      <p className="muted" role="status">{message}</p>
+      <OwnUsername />
     </div>
   )
 }

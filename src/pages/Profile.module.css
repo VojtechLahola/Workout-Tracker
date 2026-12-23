@@ -1,4 +1,14 @@
-span.me { width: 72px; height: 72px; background: var(--accent); color: var(--on); font-size: 26px }
+.head { gap: 16px }
+span.me { width: 64px; height: 64px; font-size: 26px }
+.below { margin-top: 8px }
+/* The number of workouts, then the best lifts. Every number has its name below it, or next to it on a phone. */
+.summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 48px }
+.summary h2 { margin-bottom: 14px }
+.done { border-right: 1px solid var(--line); padding-right: 48px; align-self: stretch; align-content: center; display: grid }
+.done b { font-size: 48px; line-height: 1.1; letter-spacing: -.03em }
+.lifts { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px }
+.lifts b { display: block; font-size: 28px; line-height: 1.2 }
+.admin { gap: 16px }
 
 .name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start }
 /* In line with the input, below the label. */
@@ -7,6 +17,8 @@ span.me { width: 72px; height: 72px; background: var(--accent); color: var(--on)
 .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px }
 .theme { background: var(--soft); border: 2px solid var(--line); border-radius: 14px; padding: 8px; font-weight: 600; text-align: left }
 .theme[aria-pressed=true] { border-color: var(--accent) }
+.themeName { display: flex; align-items: center; justify-content: space-between; padding: 0 4px }
+.themeName svg { color: var(--accent) }
 .preview { display: block; border-radius: 8px; padding: 12px; margin-bottom: 8px }
 .preview i { display: block; height: 8px; border-radius: 4px; margin-bottom: 8px }
 .preview i:nth-child(2) { width: 60% }
@@ -18,3 +30,12 @@ span.me { width: 72px; height: 72px; background: var(--accent); color: var(--on)
 .switch i { position: absolute; top: 10px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); transition: transform .15s }
 .switch[aria-checked=true]::before { background: var(--accent) }
 .switch[aria-checked=true] i { transform: translateX(24px); background: var(--on) }
+
+@media (max-width: 640px) {
+  .summary { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .summary h2 { margin-bottom: 6px }
+  .done { display: flex; align-items: baseline; gap: 10px; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 12px }
+  .lifts { grid-template-columns: minmax(0, 1fr); gap: 6px }
+  .lifts li { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 12px }
+  .lifts b { flex: none; font-size: 22px }
+}

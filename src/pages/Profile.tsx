@@ -1,47 +1,90 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Icon } from '../components/Icon'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { monthName, todayKey } from '../lib/dates'
-import { initial } from '../lib/format'
+import { initial, weightLabel } from '../lib/format'
 import { countWorkouts } from '../lib/progression'
 import { THEMES } from '../lib/theme'
 import { DeleteAccount } from './people/DeleteAccount'
 import { Field } from './people/Field'
+import { heaviestLifts } from './people/friendStats'
 import styles from './Profile.module.css'
 
 export default function Profile() {
-  const { admin, backend, email, profile, logs } = useApp()
-  const logOut = useAction()
+  const { admin, profile } = useApp()
   return (
     <>
-      <h1>Profile</h1>
-      <section className="halves">
-        <div className="card stack">
-          <div className="row">
-            <span className={`avatar ${styles.me}`} aria-hidden="true">{initial(profile.name)}</span>
-            <div>
-              <h2>{profile.name}</h2>
-              <p className="muted">{email}</p>
-            </div>
-          </div>
-          <NameForm />
-          <div>
-            <p className="kv"><span>Username</span><b>{profile.username}</b></p>
-            <p className="kv"><span>Workouts done</span><b>{countWorkouts(logs)}</b></p>
-            <p className="kv"><span>Member since</span><b>{monthName(todayKey(new Date(profile.createdAt)), true)}</b></p>
-          </div>
-          {logOut.error && <p className="error" role="alert">{logOut.error}</p>}
-          <button className="secondary" disabled={logOut.busy} onClick={() => void logOut.run(() => backend.logOut())}>Log out</button>
+      <section className={`row ${styles.head}`}>
+        <span className={`avatar ${styles.me}`} aria-hidden="true">{initial(profile.name)}</span>
+        <div>
+          <h1>{profile.name}</h1>
+          <p className="muted">{profile.username}</p>
+          <p className="muted">Member since {monthName(todayKey(new Date(profile.createdAt)), true)}</p>
         </div>
-        <div className="stack">
-          <ThemePicker />
-          <ShareSwitch />
-          {admin && <Link className="secondary" to="/admin">Manage people</Link>}
+      </section>
+      <Summary />
+      {admin && (
+        <section className={`card row wrap ${styles.admin}`}>
+          <div className="grow"><h2>Admin</h2><p className="muted">Find, rename and block people.</p></div>
+          <Link className="secondary" to="/admin">Manage people</Link>
+        </section>
+      )}
+      <section className="stack">
+        <h2>Settings</h2>
+        <div className="halves">
+          <div className="stack"><ThemePicker /><ShareSwitch /></div>
+          <Account />
         </div>
       </section>
       <DeleteAccount />
     </>
+  )
+}
+
+/** Workouts done and the three heaviest lifts. */
+function Summary() {
+  const { catalog, logs } = useApp()
+  const done = countWorkouts(logs)
+  const best = heaviestLifts(logs).filter((lift) => catalog.has(lift.id)).slice(0, 3)
+  if (!done) {
+    return (
+      <section className="card">
+        <h2>No workouts done yet</h2>
+        <p className={`muted ${styles.below}`}>After your first one, you see your number of workouts and your best lifts here.</p>
+      </section>
+    )
+  }
+  return (
+    <section className={`card ${styles.summary}`}>
+      <div className={styles.done}><b className="num">{done}</b><span className="muted">{done === 1 ? 'workout done' : 'workouts done'}</span></div>
+      {best.length > 0 && (
+        <div>
+          <h2>Best lifts</h2>
+          <ul className={styles.lifts}>
+            {best.map(({ id, weight }) => <li key={id}><b className="num">{weightLabel(weight)}</b><span className="muted">{catalog.get(id)!.name}</span></li>)}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Account() {
+  const { backend, email } = useApp()
+  const { run, busy, error } = useAction()
+  return (
+    <div className="card stack">
+      <h3>Account</h3>
+      <NameForm />
+      <div>
+        <p className="muted small">Email</p>
+        <p>{email}</p>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="secondary" disabled={busy} onClick={() => void run(() => backend.logOut())}>Log out</button>
+    </div>
   )
 }
 
@@ -78,7 +121,7 @@ function ThemePicker() {
   const { run, error } = useAction()
   return (
     <div className="card">
-      <h2>Color theme</h2>
+      <h3>Color theme</h3>
       <p className="muted">Changes the colors for you only.</p>
       <div className={styles.themes}>
         {THEMES.map(({ id, name, colors }) => (
@@ -86,7 +129,7 @@ function ThemePicker() {
             <span className={styles.preview} style={{ background: colors.bg }} aria-hidden="true">
               <i style={{ background: colors.ink }} /><i style={{ background: colors.muted }} /><i style={{ background: colors.accent }} />
             </span>
-            {name}
+            <span className={styles.themeName}>{name}{settings.theme === id && <Icon name="check" />}</span>
           </button>
         ))}
       </div>
@@ -102,7 +145,7 @@ function ShareSwitch() {
     <div className="card">
       <div className="row">
         <div className="grow">
-          <b id="share-label">Friends can see my progress</b>
+          <h3 id="share-label">Friends can see my progress</h3>
           <p className="muted" id="share-text">They see your workouts and best lifts.</p>
         </div>
         <button className={styles.switch} role="switch" aria-checked={profile.share} aria-labelledby="share-label" aria-describedby="share-text"

@@ -32,3 +32,24 @@ export function useFriendLogs({ uid, share }: { uid: string; share: boolean }) {
   }, [backend, uid, share])
   return { logs, failed }
 }
+
+/** What a friend trained: undefined while it loads, null when that friend does not share, 'failed' when it could not be loaded. */
+export type FriendLogs = WorkoutLog[] | null | undefined | 'failed'
+
+/** Logs of all friends at once, by uid. */
+export function useAllFriendLogs(friends: readonly { uid: string; share: boolean }[]) {
+  const { backend } = useApp()
+  const [logs, setLogs] = useState<Record<string, FriendLogs>>({})
+  // Loads again when a friend is added, or turns sharing on or off.
+  const key = friends.map((f) => `${f.uid}:${f.share}`).sort().join()
+  useEffect(() => {
+    let gone = false
+    for (const entry of key ? key.split(',') : []) {
+      const uid = entry.split(':')[0]!
+      const show = (loaded: FriendLogs) => { if (!gone) setLogs((old) => ({ ...old, [uid]: loaded })) }
+      backend.loadFriendLogs(uid).then(show, () => show('failed'))
+    }
+    return () => { gone = true }
+  }, [backend, key])
+  return logs
+}

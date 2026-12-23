@@ -1,12 +1,12 @@
-.login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; padding-top: 40px }
-.brand { font-weight: 700; font-size: 19px; margin-bottom: 28px }
-.intro { margin: 8px 0 24px }
-.form { display: grid; gap: 18px }
-.other { margin-top: 12px }
-.pictures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px }
-.pictures img { height: auto }
+.login { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 80px; align-items: center; min-height: calc(100vh - 200px) }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -.02em; margin-bottom: 32px }
+.brand svg { width: 26px; color: var(--accent) }
+.intro { margin: 10px 0 24px; text-wrap: balance }
+.form { display: grid; gap: 16px }
+.form > :global(.primary) { margin-top: 4px }
+.other { margin-top: 8px }
 
 @media (max-width: 820px) {
-  .login { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 0 }
-  .pictures img:nth-child(n + 4) { display: none }
+  .login { grid-template-columns: minmax(0, 1fr); gap: 36px; min-height: 0 }
+  .brand { margin-bottom: 20px }
 }

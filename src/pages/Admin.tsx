@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
+import { Back } from '../components/Back'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
-import { shortDate, todayKey } from '../lib/dates'
-import { initial, plural } from '../lib/format'
+import { dayMonth, todayKey } from '../lib/dates'
+import { initial } from '../lib/format'
 import type { Person } from '../types'
 import styles from './Admin.module.css'
 import { Field } from './people/Field'
@@ -24,27 +25,41 @@ export default function Admin() {
   if (!admin) return <Navigate to="/profile" replace />
 
   const text = search.trim().toLowerCase().replace(/^@/, '')
+  const blocked = (people ?? []).filter((p) => p.blocked).length
   const found = (people ?? []).filter((p) => (!onlyBlocked || p.blocked) && `${p.name} ${p.username}`.toLowerCase().includes(text))
+  const show = (only: boolean) => { setOnlyBlocked(only); setShown(SHOWN) }
   return (
     <>
-      <div>
+      <section className="head">
+        <Back to="/profile">Profile</Back>
         <h1>Manage people</h1>
-        {people && <p className="muted">{plural(people.length, 'account')}, {people.filter((p) => p.blocked).length} blocked</p>}
-      </div>
-      <section className="card stack">
-        <Field label="Find someone" type="search" placeholder="Name or username" value={search} onChange={(e) => { setSearch(e.target.value); setShown(SHOWN) }} />
-        <div><button className="secondary" aria-pressed={onlyBlocked} onClick={() => setOnlyBlocked(!onlyBlocked)}>{onlyBlocked ? 'Show everyone' : 'Show only blocked'}</button></div>
+      </section>
+      <section className="stack">
+        <div className={styles.tools}>
+          <Field label="Find someone" type="search" placeholder="Name or username" autoComplete="off" autoCapitalize="none" spellCheck={false}
+            value={search} onChange={(e) => { setSearch(e.target.value); setShown(SHOWN) }} />
+          {people && (
+            <div className="row">
+              <button className="chip" aria-pressed={!onlyBlocked} onClick={() => show(false)}>Everyone, {people.length}</button>
+              <button className="chip" aria-pressed={onlyBlocked} onClick={() => show(true)}>Blocked, {blocked}</button>
+            </div>
+          )}
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
         {!people && !error && <p className="muted" role="status">Loading...</p>}
-        {people && !found.length && <p className="muted">Nobody matches.</p>}
-        <ul className={styles.people}>
-          {found.slice(0, shown).map((p) => <PersonRow key={p.uid} person={p} onChanged={load} />)}
-        </ul>
+        {people && !found.length && <p className="muted" role="status">{onlyBlocked && !blocked ? 'Nobody is blocked.' : 'Nobody matches.'}</p>}
+        {found.length > 0 && (
+          <ul className="rows">
+            {found.slice(0, shown).map((p) => <PersonRow key={p.uid} person={p} onChanged={load} />)}
+          </ul>
+        )}
         {found.length > shown && <button className="secondary" onClick={() => setShown(shown + SHOWN)}>Show more</button>}
       </section>
     </>
   )
 }
+
+const joined = (time: number) => { const day = todayKey(new Date(time)); return `${dayMonth(day)} ${day.slice(0, 4)}` }
 
 function PersonRow({ person, onChanged }: { person: Person; onChanged: () => Promise<unknown> }) {
   const { backend, uid } = useApp()
@@ -66,13 +81,13 @@ function PersonRow({ person, onChanged }: { person: Person; onChanged: () => Pro
   }
   return (
     <li className={styles.person}>
-      <div className="row wrap">
+      <div className={styles.line}>
         <span className="avatar" aria-hidden="true">{initial(person.name)}</span>
-        <div className="grow">
-          <b>{person.name}</b>{person.blocked && <span className="error"> Blocked</span>}
-          <p className="muted small">{person.username}, joined {shortDate(todayKey(new Date(person.createdAt)))}</p>
+        <div>
+          <p className={styles.name}><b>{person.name}</b>{person.blocked && <span className={`chip ${styles.badge}`}>Blocked</span>}{person.uid === uid && <span className="chip">You</span>}</p>
+          <p className="muted small">{person.username}, joined {joined(person.createdAt)}</p>
         </div>
-        <div className="row">
+        <div className={styles.actions}>
           <button className="secondary" aria-expanded={renaming} aria-label={`Rename ${person.name}`} onClick={open}>Rename</button>
           {person.uid !== uid && (
             <button className="secondary" disabled={busy} aria-label={`${person.blocked ? 'Unblock' : 'Block'} ${person.name}`} onClick={() => void block()}>

@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
+import { Back } from '../components/Back'
+import { Icon } from '../components/Icon'
 import { LineChart } from '../components/LineChart'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { monthName } from '../lib/dates'
 import { initial, kg, plural, weightLabel } from '../lib/format'
-import { bestLifts, liftHistory, type WeightPoint } from '../lib/progression'
+import { liftHistory, type WeightPoint } from '../lib/progression'
 import type { Profile, WorkoutLog } from '../types'
 import styles from './Friend.module.css'
 import { Confirm } from './people/Confirm'
-import { commonExercises, finishedLogs, whenLabel } from './people/friendStats'
+import { compareLifts, finishedLogs, heaviestLifts, whenLabel, type Lift } from './people/friendStats'
 import { useFriendLogs, useFriendships } from './people/useFriends'
-
-const Back = () => <Link className="link" to="/friends">Back to friends</Link>
 
 export default function Friend() {
   const { uid } = useParams()
@@ -27,7 +27,7 @@ export default function Friend() {
     if (!friendships && !failed) return <p className="muted" role="status">Loading...</p>
     return (
       <section>
-        <Back />
+        <Back to="/friends">Friends</Back>
         <h1>{failed ? 'Friend not loaded' : 'Not in your friends'}</h1>
         <p className={`muted ${styles.below}`}>{failed ? 'Check your connection and open the page again.' : 'You can only see the progress of people who are your friends.'}</p>
       </section>
@@ -49,23 +49,23 @@ export default function Friend() {
 }
 
 function FriendProgress({ friend }: { friend: Profile }) {
-  const { today } = useApp()
+  const { logs: mine, today } = useApp()
   const { logs, failed } = useFriendLogs(friend)
   const finished = finishedLogs(logs ?? [])
-  const thisMonth = finished.filter((l) => l.date.slice(0, 7) === today.slice(0, 7)).length
+  const inMonth = (list: WorkoutLog[]) => list.filter((l) => l.date.slice(0, 7) === today.slice(0, 7)).length
   return (
     <>
       <section>
-        <Back />
+        <Back to="/friends">Friends</Back>
         <div className="row">
           <span className="avatar" aria-hidden="true">{initial(friend.name)}</span>
           <div>
             <h1>{friend.name}</h1>
-            <p className="muted">{logs ? `${plural(thisMonth, 'workout')} in ${monthName(today)}` : friend.username}</p>
+            <p className="muted">{finished.length ? `${plural(inMonth(finished), 'workout')} in ${monthName(today)}, you did ${inMonth(finishedLogs(mine))}` : friend.username}</p>
           </div>
         </div>
       </section>
-      {finished.length > 0 ? <><Comparison friend={friend} logs={finished} /><Lifts logs={finished} /></> : (
+      {finished.length > 0 ? <Comparison friend={friend} logs={finished} /> : (
         <section className="card">
           {failed ? <p className="error" role="alert">The workouts could not be loaded. Check your connection and open the page again.</p>
             : logs === undefined ? <p className="muted" role="status">Loading...</p>
@@ -81,61 +81,86 @@ const useExerciseName = () => {
   const { catalog } = useApp()
   return (id: string) => catalog.get(id)?.name ?? 'Unknown exercise'
 }
-const change = (lifts: WeightPoint[]) => `from ${kg(lifts[0]!.weight)} to ${kg(lifts.at(-1)!.weight)} kg`
-const points = (lifts: WeightPoint[]) => lifts.map((l) => ({ date: l.date, value: l.weight }))
 
 function Comparison({ friend, logs }: { friend: Profile; logs: WorkoutLog[] }) {
   const app = useApp()
-  const exerciseName = useExerciseName()
-  const [picked, setPicked] = useState<string>()
-  const common = commonExercises(app.logs, logs)
-  const id = picked && common.includes(picked) ? picked : common[0]
-  if (!id) {
-    return (
-      <section className="card">
-        <h2>Nothing to compare yet</h2>
-        <p className={`muted ${styles.below}`}>When you have both finished the same exercise with a weight, you see your progress side by side here.</p>
-        <Link className="link" to="/schedule">Open your schedule</Link>
-      </section>
-    )
-  }
-  const mine = liftHistory(app.logs, id)
-  const theirs = liftHistory(logs, id)
+  const both = compareLifts(app.logs, logs)
+  const others = heaviestLifts(logs).filter((lift) => !both.some((b) => b.id === lift.id)).slice(0, 6)
   return (
-    <section className="card stack">
-      <div className={`row wrap ${styles.chartHead}`}>
-        <div>
-          <h2>{exerciseName(id)}</h2>
-          <p className="muted">Weight in each workout</p>
+    <section className="two">
+      {both.length > 0 ? <BestLifts friend={friend} logs={logs} lifts={both} /> : (
+        <div className="card">
+          <h2>Nothing to compare yet</h2>
+          <p className={`muted ${styles.below}`}>When you have both finished the same exercise with a weight, your best lifts stand side by side here.</p>
+          <Link className="link" to="/schedule">Open your schedule</Link>
         </div>
-        {common.length > 1 && (
-          <select aria-label="Exercise to compare" value={id} onChange={(e) => setPicked(e.target.value)}>
-            {common.map((x) => <option key={x} value={x}>{exerciseName(x)}</option>)}
-          </select>
-        )}
+      )}
+      <div className="stack">
+        {others.length > 0 && <OtherLifts title={both.length ? `Only ${friend.name} did` : `Best lifts of ${friend.name}`} lifts={others} />}
+        <div className={`card ${styles.facts}`}>
+          <h2 className={styles.title}>Recent workouts</h2>
+          {logs.slice(0, 5).map((l) => <p className="kv" key={l.date}><b>{l.name}</b><span className={`muted ${styles.value}`}>{whenLabel(l.date, app.today)}</span></p>)}
+        </div>
       </div>
-      <LineChart
-        label={`${exerciseName(id)}. You went ${change(mine)}, ${friend.name} ${change(theirs)}.`}
-        series={[{ name: 'You', points: points(mine), tone: 'accent' }, { name: friend.name, points: points(theirs), tone: 'muted' }]}
-      />
     </section>
   )
 }
 
-function Lifts({ logs }: { logs: WorkoutLog[] }) {
-  const { today } = useApp()
+const SHOWN = 8
+
+/** Best lifts side by side. Each one opens the graph of both people below it. */
+function BestLifts({ friend, logs, lifts }: { friend: Profile; logs: WorkoutLog[]; lifts: { id: string; me: number; them: number }[] }) {
   const exerciseName = useExerciseName()
-  const best = [...bestLifts(logs)].sort((a, b) => b[1] - a[1]).slice(0, 6)
+  // On a phone the numbers come first. A larger screen has room for a graph from the start.
+  const [open, setOpen] = useState(lifts.length === 1 || window.innerWidth > 820 ? lifts[0]!.id : null)
+  const [all, setAll] = useState(false)
+  const weight = (mine: number, other: number) => <span className={`num ${mine >= other ? styles.ahead : 'muted'}`}>{weightLabel(mine)}</span>
   return (
-    <section className="halves">
-      <div className="card">
-        <h2 className={styles.title}>Best lifts</h2>
-        {best.map(([id, weight]) => <p className="kv" key={id}><span>{exerciseName(id)}</span><b className={styles.value}>{weightLabel(weight)}</b></p>)}
-      </div>
-      <div className="card">
-        <h2 className={styles.title}>Recent workouts</h2>
-        {logs.slice(0, 6).map((l) => <p className="kv" key={l.date}><b>{l.name}</b><span className={`muted ${styles.value}`}>{whenLabel(l.date, today)}</span></p>)}
-      </div>
-    </section>
+    <div className={`card ${styles.best}`}>
+      <h2>Best lifts</h2>
+      <p className="muted">Choose one to see both graphs.</p>
+      <div className={`muted ${styles.columns}`} aria-hidden="true"><span /><span>You</span><span>{friend.name}</span></div>
+      <ul className={styles.lifts}>
+        {(all ? lifts : lifts.slice(0, SHOWN)).map(({ id, me, them }) => (
+          <li key={id}>
+            <button className={styles.lift} aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}
+              aria-label={`${exerciseName(id)}, you ${weightLabel(me)}, ${friend.name} ${weightLabel(them)}`}>
+              <span className={styles.exercise}><Icon name={open === id ? 'up' : 'down'} /><b>{exerciseName(id)}</b></span>
+              {weight(me, them)}
+              {weight(them, me)}
+            </button>
+            {open === id && <Graph id={id} friend={friend} logs={logs} />}
+          </li>
+        ))}
+      </ul>
+      {!all && lifts.length > SHOWN && <button className="link" onClick={() => setAll(true)}>Show all {lifts.length} exercises</button>}
+    </div>
+  )
+}
+
+const change = (lifts: WeightPoint[]) => `from ${kg(lifts[0]!.weight)} to ${kg(lifts.at(-1)!.weight)} kg`
+const points = (lifts: WeightPoint[]) => lifts.map((l) => ({ date: l.date, value: l.weight }))
+
+function Graph({ id, friend, logs }: { id: string; friend: Profile; logs: WorkoutLog[] }) {
+  const exerciseName = useExerciseName()
+  const mine = liftHistory(useApp().logs, id)
+  const theirs = liftHistory(logs, id)
+  return (
+    <div className={styles.graph}>
+      <LineChart
+        label={`${exerciseName(id)}. You went ${change(mine)}, ${friend.name} ${change(theirs)}.`}
+        series={[{ name: 'You', points: points(mine), tone: 'accent' }, { name: friend.name, points: points(theirs), tone: 'muted' }]}
+      />
+    </div>
+  )
+}
+
+function OtherLifts({ title, lifts }: { title: string; lifts: Lift[] }) {
+  const exerciseName = useExerciseName()
+  return (
+    <div className={`card ${styles.facts}`}>
+      <h2 className={styles.title}>{title}</h2>
+      {lifts.map(({ id, weight }) => <p className="kv" key={id}><span>{exerciseName(id)}</span><b className={`num ${styles.value}`}>{weightLabel(weight)}</b></p>)}
+    </div>
   )
 }
