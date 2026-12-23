@@ -1,0 +1,4 @@
+.more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; list-style: none }
+.more summary::-webkit-details-marker { display: none }
+.more summary::before { content: "+"; width: 22px; color: var(--accent); flex: none }
+.more[open] > summary::before { content: "–" }
