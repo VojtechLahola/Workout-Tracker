@@ -43,6 +43,7 @@ afterAll(() => Promise.all(getApps().map(deleteApp)))
 describe('backend', () => {
   const ann = open('ann')
   const ben = open('ben')
+  let left = ''
 
   it('signs up with the session only after the profile exists', async () => {
     await until(() => expect(ann.seen.sessions).toEqual([null]))
@@ -138,6 +139,36 @@ describe('backend', () => {
     await until(() => expect(ben.seen.friends![0]!.status).toBe('accepted'))
   })
 
+  it('keeps measurements', async () => {
+    const { backend, seen } = ann
+    await backend.saveMeasurement(ann.uid(), { date: '2026-12-08', weight: 80.5, waist: 82 })
+    await backend.saveMeasurement(ann.uid(), { date: '2026-12-01', weight: 81 })
+    await until(() => expect(seen.data!.measurements).toEqual([{ date: '2026-12-01', weight: 81 }, { date: '2026-12-08', weight: 80.5, waist: 82 }]))
+    await backend.deleteMeasurement(ann.uid(), '2026-12-08')
+    await until(() => expect(seen.data!.measurements).toHaveLength(1))
+  })
+
+  it('shares a workout by link', async () => {
+    const profile = ann.seen.data!.profile
+    await ann.backend.saveWorkout(ann.uid(), workout, {})
+    const shared = await ann.backend.shareWorkout(profile, workout)
+    expect(await ben.backend.loadShared(shared.id)).toEqual(shared)
+    expect(await open('visitor').backend.loadShared(shared.id)).toEqual(shared)
+    expect(await ben.backend.loadShared('missing')).toBeNull()
+    // The same link again, with the newer name.
+    expect(await ann.backend.shareWorkout(profile, { ...workout, name: 'Push 2' })).toMatchObject({ id: shared.id, name: 'Push 2' })
+    expect(await ann.backend.loadMyShares(ann.uid())).toHaveLength(1)
+    expect(await ben.backend.loadMyShares(ben.uid())).toEqual([])
+    await ann.backend.stopSharing(ann.uid(), 'w1')
+    expect(await ben.backend.loadShared(shared.id)).toBeNull()
+    // Deleting the workout stops sharing too.
+    const again = await ann.backend.shareWorkout(profile, workout)
+    await ann.backend.deleteWorkout(ann.uid(), 'w1', Array(7).fill(null))
+    expect(await ben.backend.loadShared(again.id)).toBeNull()
+    // Left over for the test that deletes the account.
+    left = (await ann.backend.shareWorkout(profile, workout)).id
+  })
+
   it('logs out and in again', async () => {
     await ann.backend.logOut()
     expect(ann.seen.sessions.at(-1)).toBeNull()
@@ -163,6 +194,7 @@ describe('backend', () => {
     await until(() => expect(ann.seen.sessions.at(-1)).toBeNull())
     await until(() => expect(ben.seen.friends).toEqual([]))
     await says(ann.backend.logIn(ann.email, PASSWORD), /not right/)
+    expect(await ben.backend.loadShared(left)).toBeNull()
     // The email and the username are free again.
     ann.seen.data = undefined
     await ann.signUp()

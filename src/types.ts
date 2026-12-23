@@ -61,6 +61,28 @@ export interface WorkoutLog {
   entries: Record<string, LoggedExercise>
 }
 
+/** Body measurements in cm that can be kept, next to the body weight. */
+export type BodyPart = 'waist' | 'chest' | 'hips' | 'arm' | 'thigh'
+
+/** What someone measured on one day. Only the owner can see it. Parts that were not measured are absent. */
+export interface Measurement extends Partial<Record<BodyPart, number>> {
+  date: DateKey
+  /** Body weight in kg. */
+  weight?: number
+}
+
+/** A copy of a workout that anyone with its link can open. Later edits of the workout do not change it. */
+export interface SharedWorkout {
+  id: string
+  workoutId: string
+  owner: string
+  /** Name of the owner. */
+  by: string
+  name: string
+  items: WorkoutItem[]
+  createdAt: number
+}
+
 export type ThemeId = 'midnight' | 'graphite' | 'forest' | 'light'
 
 /** Private settings, readable by their owner only. */

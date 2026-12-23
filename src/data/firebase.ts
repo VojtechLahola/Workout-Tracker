@@ -9,8 +9,8 @@ import {
   where, writeBatch, type DocumentReference, type WriteBatch,
 } from 'firebase/firestore'
 import { OFFENSIVE, isOffensive } from '../lib/names'
-import type { Friendship, Person, Profile, Session, Settings, Workout, WorkoutLog } from '../types'
-import { DEFAULT_SETTINGS, USERNAME, UserError, cleanUsername, type Backend, type UserData } from './backend'
+import type { Friendship, Measurement, Person, Profile, Session, Settings, SharedWorkout, Workout, WorkoutLog } from '../types'
+import { DEFAULT_SETTINGS, USERNAME, UserError, cleanItems, cleanUsername, type Backend, type UserData } from './backend'
 import type { FirebaseConfig } from './config'
 
 /** A friendship as it is stored. The id is both uids, smallest first, joined by "_". */
@@ -82,6 +82,13 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
   const settingsRef = (uid: string) => doc(db, 'users', uid)
   const workoutsRef = (uid: string) => collection(db, 'users', uid, 'workouts')
   const logsRef = (uid: string) => collection(db, 'users', uid, 'logs')
+  const measurementsRef = (uid: string) => collection(db, 'users', uid, 'measurements')
+  const sharedRef = (id: string) => doc(db, 'shared', id)
+  const sharesOf = (uid: string) => query(collection(db, 'shared'), where('owner', '==', uid))
+  const toShared = (id: string, data: object): SharedWorkout => {
+    const shared = data as Omit<SharedWorkout, 'id'>
+    return { ...shared, id, items: cleanItems(shared.items) }
+  }
   const blockRef = (uid: string) => doc(db, 'blocks', uid)
   const friendshipRef = (id: string) => doc(db, 'friendships', id)
   const friendshipsOf = (uid: string) => query(collection(db, 'friendships'), where('users', 'array-contains', uid))
@@ -191,7 +198,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
         throw wrong ? new UserError('That password is not right.') : error
       }
       const { uid } = user
-      for (const source of [logsRef(uid), workoutsRef(uid), friendshipsOf(uid)]) {
+      for (const source of [logsRef(uid), workoutsRef(uid), measurementsRef(uid), sharesOf(uid), friendshipsOf(uid)]) {
         await deleteAll((await getDocsFromServer(source)).docs.map((d) => d.ref))
       }
       const profile = await getDocFromServer(profileRef(uid))
@@ -215,8 +222,8 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       let missing: ReturnType<typeof setTimeout> | undefined
       const update = (part: Partial<UserData>) => {
         Object.assign(parts, part)
-        const { profile, settings, workouts, logs } = parts
-        if (profile && settings && workouts && logs) onData({ profile, settings, workouts, logs })
+        const { profile, settings, workouts, logs, measurements } = parts
+        if (profile && settings && workouts && logs && measurements) onData({ profile, settings, workouts, logs, measurements })
       }
       const stops = [
         onSnapshot(profileRef(uid), (snap) => {
@@ -229,6 +236,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
         onSnapshot(query(workoutsRef(uid), orderBy('createdAt')), (snap) => update({ workouts: snap.docs.map((d) => d.data() as Workout) }), onError),
         // Sorted by document id, which is the date.
         onSnapshot(logsRef(uid), (snap) => update({ logs: snap.docs.map((d) => d.data() as WorkoutLog) }), onError),
+        onSnapshot(measurementsRef(uid), (snap) => update({ measurements: snap.docs.map((d) => d.data() as Measurement) }), onError),
       ]
       return () => { clearTimeout(missing); stops.forEach((stop) => stop()) }
     },
@@ -248,13 +256,45 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       patchSettings(batch, uid, patch)
       return settle(batch.commit())
     },
-    deleteWorkout(uid, workoutId, week) {
+    async deleteWorkout(uid, workoutId, week) {
       const batch = writeBatch(db)
       batch.delete(doc(workoutsRef(uid), workoutId))
+      // Offline this only finds shares that were loaded before.
+      const shares = await getDocs(sharesOf(uid)).catch(() => null)
+      shares?.docs.filter((d) => d.get('workoutId') === workoutId).forEach((d) => batch.delete(d.ref))
       patchSettings(batch, uid, { week })
       return settle(batch.commit())
     },
     saveLog: (uid, log) => settle(setDoc(doc(logsRef(uid), log.date), log)),
+
+    saveMeasurement: (uid, measurement) => settle(setDoc(doc(measurementsRef(uid), measurement.date), measurement)),
+    deleteMeasurement: (uid, date) => settle(deleteDoc(doc(measurementsRef(uid), date))),
+
+    shareWorkout: (profile, workout) => friendly(async () => {
+      if (isOffensive(workout.name)) throw new UserError('That workout name is not allowed here. Change it before you share the workout.')
+      const existing = (await getDocsFromServer(sharesOf(profile.uid))).docs.find((d) => d.get('workoutId') === workout.id)
+      const ref = existing?.ref ?? doc(collection(db, 'shared'))
+      const shared: Omit<SharedWorkout, 'id'> = {
+        workoutId: workout.id, owner: profile.uid, by: profile.name, name: workout.name, items: workout.items, createdAt: Date.now(),
+      }
+      // Waits for the server, because a link that is not saved yet would not work for anyone.
+      await setDoc(ref, shared)
+      return { ...shared, id: ref.id }
+    }),
+    stopSharing: (uid, workoutId) => friendly(async () => {
+      const shares = await getDocsFromServer(sharesOf(uid))
+      await deleteAll(shares.docs.filter((d) => d.get('workoutId') === workoutId).map((d) => d.ref))
+    }),
+    loadMyShares: (uid) => friendly(async () => (await getDocs(sharesOf(uid))).docs.map((d) => toShared(d.id, d.data()))),
+    loadShared: (id) => friendly(async () => {
+      try {
+        const snap = await getDocFromServer(sharedRef(id))
+        return snap.exists() ? toShared(snap.id, snap.data()) : null
+      } catch (error) {
+        if (codeOf(error) === 'permission-denied') return null
+        throw error
+      }
+    }),
 
     watchFriendships(uid, onData, onError) {
       let round = 0

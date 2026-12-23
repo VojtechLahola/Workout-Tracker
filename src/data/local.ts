@@ -1,4 +1,4 @@
-import type { Friendship, Profile, Session, WorkoutLog } from '../types'
+import type { Friendship, Profile, Session, SharedWorkout, WorkoutLog } from '../types'
 import { addDays, todayKey } from '../lib/dates'
 import { OFFENSIVE, isOffensive } from '../lib/names'
 import { DEFAULT_SETTINGS, USERNAME, UserError, cleanUsername, type Backend, type UserData } from './backend'
@@ -10,6 +10,7 @@ interface State {
   session: Session | null
   data: UserData | null
   friendships: Friendship[]
+  shared?: SharedWorkout[]
 }
 
 const person = (uid: string, name: string, share = true): Profile => ({ uid, name, username: name.toLowerCase(), share, createdAt: Date.parse('2026-10-01') })
@@ -40,6 +41,8 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
     try {
       const raw = storage.getItem(KEY)
       if (raw) state = JSON.parse(raw) as State
+      // Saved before measurements existed.
+      if (state.data) state.data.measurements ??= []
     } catch { /* unreadable or blocked storage: keep what is in memory */ }
   }
   read()
@@ -72,8 +75,10 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
       if (state.data) throw new UserError('This browser already has an account. Log in instead.')
       commit({
         session: { uid: UID, email },
-        data: { profile: { uid: UID, name: name.trim(), username: handle, share: true, createdAt: Date.now() }, settings: DEFAULT_SETTINGS, workouts: [], logs: [] },
+        data: { profile: { uid: UID, name: name.trim(), username: handle, share: true, createdAt: Date.now() }, settings: DEFAULT_SETTINGS, workouts: [], logs: [], measurements: [] },
         friendships: sampleFriends(),
+        // Someone may sign up to copy a workout that was shared in this browser.
+        shared: state.shared ?? [],
       })
     },
     async logIn(email) {
@@ -102,10 +107,28 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
     },
     async deleteWorkout(_uid, id, week) {
       change((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id), settings: { ...d.settings, week } }))
+      commit({ ...state, shared: (state.shared ?? []).filter((s) => s.workoutId !== id) })
     },
     async saveLog(_uid, log) {
       change((d) => ({ ...d, logs: upsert(d.logs, log, (l) => l.date === log.date).sort((a, b) => (a.date < b.date ? -1 : 1)) }))
     },
+
+    async saveMeasurement(_uid, m) {
+      change((d) => ({ ...d, measurements: upsert(d.measurements, m, (x) => x.date === m.date).sort((a, b) => (a.date < b.date ? -1 : 1)) }))
+    },
+    async deleteMeasurement(_uid, date) { change((d) => ({ ...d, measurements: d.measurements.filter((m) => m.date !== date) })) },
+
+    async shareWorkout(profile, workout) {
+      const old = state.shared?.find((s) => s.workoutId === workout.id)
+      const shared: SharedWorkout = {
+        id: old?.id ?? crypto.randomUUID(), workoutId: workout.id, owner: profile.uid, by: profile.name, name: workout.name, items: workout.items, createdAt: Date.now(),
+      }
+      commit({ ...state, shared: upsert(state.shared ?? [], shared, (s) => s.id === shared.id) })
+      return shared
+    },
+    async stopSharing(_uid, workoutId) { commit({ ...state, shared: (state.shared ?? []).filter((s) => s.workoutId !== workoutId) }) },
+    async loadMyShares() { return state.shared ?? [] },
+    async loadShared(id) { return state.shared?.find((s) => s.id === id) ?? null },
 
     watchFriendships(_uid, onData) {
       let last: Friendship[] | undefined
