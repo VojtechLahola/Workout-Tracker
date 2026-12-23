@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router'
 
 const TABS = [['schedule', 'Schedule'], ['workouts', 'Workouts'], ['progress', 'Progress'], ['friends', 'Friends'], ['profile', 'Profile']] as const
 /** Pages without a tab of their own light up the tab they belong to. */
-const PARENT: Record<string, string> = { lift: 'schedule', build: 'workouts' }
+const PARENT: Record<string, string> = { lift: 'schedule', build: 'workouts', admin: 'profile' }
 
 /** Top bar, page and footer for everyone who is logged in. */
 export function Shell() {

@@ -1,4 +1,4 @@
-import type { Friendship, Profile, Session, Settings, Workout, WorkoutLog } from '../types'
+import type { Access, Friendship, Person, Profile, Session, Settings, Workout, WorkoutLog } from '../types'
 
 export type Unsubscribe = () => void
 
@@ -33,6 +33,7 @@ export interface Backend {
   /** Deletes the account and all of its data. */
   deleteAccount(password: string): Promise<void>
 
+  watchAccess(uid: string, onData: (access: Access) => void, onError: (error: Error) => void): Unsubscribe
   /** Calls onData once everything has loaded, and again after each change on any device. */
   watchUserData(uid: string, onData: (data: UserData) => void, onError: (error: Error) => void): Unsubscribe
   updateProfile(uid: string, patch: Partial<Pick<Profile, 'name' | 'share'>>): Promise<void>
@@ -52,6 +53,12 @@ export interface Backend {
   removeFriend(uid: string, friendshipId: string): Promise<void>
   /** Logs of an accepted friend, oldest first. Null when that friend does not share. */
   loadFriendLogs(friendUid: string): Promise<WorkoutLog[] | null>
+
+  // For admins only. The database rules refuse everyone else.
+  /** Everyone, newest first. */
+  loadPeople(): Promise<Person[]>
+  renamePerson(person: Profile, name: string, username: string): Promise<void>
+  setBlocked(uid: string, blocked: boolean, adminUid: string): Promise<void>
 }
 
 export const DEFAULT_SETTINGS: Settings = { theme: 'midnight', week: Array<string | null>(7).fill(null), startWeights: {} }

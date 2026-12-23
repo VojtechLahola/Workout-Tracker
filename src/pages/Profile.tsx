@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { monthName, todayKey } from '../lib/dates'
 import { initial } from '../lib/format'
 import { countWorkouts } from '../lib/progression'
 import { THEMES } from '../lib/theme'
-import { Confirm } from './people/Confirm'
+import { DeleteAccount } from './people/DeleteAccount'
 import { Field } from './people/Field'
 import styles from './Profile.module.css'
 
 export default function Profile() {
-  const { backend, email, profile, logs } = useApp()
+  const { admin, backend, email, profile, logs } = useApp()
   const logOut = useAction()
   return (
     <>
@@ -36,6 +37,7 @@ export default function Profile() {
         <div className="stack">
           <ThemePicker />
           <ShareSwitch />
+          {admin && <Link className="secondary" to="/admin">Manage people</Link>}
         </div>
       </section>
       <DeleteAccount />
@@ -108,25 +110,5 @@ function ShareSwitch() {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
     </div>
-  )
-}
-
-function DeleteAccount() {
-  const { backend } = useApp()
-  const { run, busy, error, setError } = useAction()
-  const [password, setPassword] = useState('')
-  const needsPassword = backend.kind !== 'local'
-  const remove = () => {
-    if (needsPassword && !password) return setError('Enter your password.')
-    void run(() => backend.deleteAccount(password))
-  }
-  return (
-    <Confirm label="Delete account" title="Delete your account?" text="Your profile, workouts, history and friends are deleted for good. This cannot be undone."
-      busy={busy} error={error} onConfirm={remove}>
-      {needsPassword && (
-        <Field label="Password" type="password" autoComplete="current-password" autoFocus value={password}
-          onChange={(e) => { setPassword(e.target.value); setError(null) }} />
-      )}
-    </Confirm>
   )
 }

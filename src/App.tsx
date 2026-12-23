@@ -3,6 +3,8 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import { AppProvider, BackendProvider, useApp, useBoot } from './data/app'
 import { applyTheme } from './lib/theme'
+import Admin from './pages/Admin'
+import Blocked from './pages/Blocked'
 import Build from './pages/Build'
 import Friend from './pages/Friend'
 import Friends from './pages/Friends'
@@ -42,7 +44,8 @@ function Site() {
     )
   }
   return (
-    <AppProvider key={boot.session.uid} backend={boot.backend} session={boot.session} loading={<Loading />} failed={() => <Failed />}>
+    <AppProvider key={boot.session.uid} backend={boot.backend} session={boot.session} loading={<Loading />} failed={() => <Failed />}
+      blocked={<Blocked />}>
       <Theme />
       <Routes>
         <Route element={<Shell />}>
@@ -54,6 +57,7 @@ function Site() {
           <Route path="/friends" element={<Friends />} />
           <Route path="/friends/:uid" element={<Friend />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/schedule" replace />} />
         </Route>
       </Routes>

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { DateKey, Exercise, Session, Workout, WorkoutLog } from '../types'
+import type { Access, DateKey, Exercise, Session, Workout, WorkoutLog } from '../types'
 import { loadCatalog } from '../lib/catalog'
 import { todayKey } from '../lib/dates'
 import { buildPlan, type Plan } from '../lib/progression'
@@ -41,6 +41,7 @@ export function useBackend(): Backend {
 }
 
 export interface AppData extends UserData {
+  admin: boolean
   uid: string
   email: string
   backend: Backend
@@ -73,33 +74,38 @@ function useToday() {
   return today
 }
 
-export function AppProvider({ backend, session, loading, failed, children }: {
+export function AppProvider({ backend, session, loading, failed, blocked, children }: {
   backend: Backend
   session: Session
   loading: ReactNode
   failed: (error: Error) => ReactNode
+  /** Shown to people an admin has blocked. */
+  blocked: ReactNode
   children: ReactNode
 }) {
   const { uid, email } = session
   const [data, setData] = useState<UserData | null>(null)
+  const [access, setAccess] = useState<Access | null>(null)
   const [exercises, setExercises] = useState<Exercise[] | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const today = useToday()
 
   useEffect(() => backend.watchUserData(uid, setData, setError), [backend, uid])
+  useEffect(() => backend.watchAccess(uid, setAccess, setError), [backend, uid])
   useEffect(() => { loadCatalog().then(setExercises, setError) }, [])
 
   const catalog = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises])
   const app = useMemo<AppData | null>(() => {
-    if (!data || !exercises) return null
+    if (!data || !exercises || !access) return null
     return {
-      ...data, uid, email, backend, exercises, catalog, today,
+      ...data, admin: access.admin, uid, email, backend, exercises, catalog, today,
       plan: buildPlan({ workouts: data.workouts, settings: data.settings, logs: data.logs, catalog, today }),
       workout: (id) => data.workouts.find((w) => w.id === id),
       logFor: (date) => data.logs.find((l) => l.date === date),
     }
-  }, [data, exercises, catalog, uid, email, backend, today])
+  }, [data, access, exercises, catalog, uid, email, backend, today])
 
+  if (access?.blocked) return blocked
   if (error && !app) return failed(error)
   return app ? <AppContext value={app}>{children}</AppContext> : loading
 }

@@ -89,6 +89,17 @@ export interface Friendship {
   status: 'accepted' | 'incoming' | 'outgoing'
 }
 
+/** What someone may do on the site. */
+export interface Access {
+  admin: boolean
+  blocked: boolean
+}
+
+/** A person as admins see them. */
+export interface Person extends Profile {
+  blocked: boolean
+}
+
 export interface Session {
   uid: string
   email: string

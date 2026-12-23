@@ -8,7 +8,8 @@ import {
   memoryLocalCache, onSnapshot, orderBy, persistentLocalCache, persistentMultipleTabManager, query, runTransaction, setDoc, updateDoc,
   where, writeBatch, type DocumentReference, type WriteBatch,
 } from 'firebase/firestore'
-import type { Friendship, Profile, Session, Settings, Workout, WorkoutLog } from '../types'
+import { OFFENSIVE, isOffensive } from '../lib/names'
+import type { Friendship, Person, Profile, Session, Settings, Workout, WorkoutLog } from '../types'
 import { DEFAULT_SETTINGS, USERNAME, UserError, cleanUsername, type Backend, type UserData } from './backend'
 import type { FirebaseConfig } from './config'
 
@@ -81,6 +82,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
   const settingsRef = (uid: string) => doc(db, 'users', uid)
   const workoutsRef = (uid: string) => collection(db, 'users', uid, 'workouts')
   const logsRef = (uid: string) => collection(db, 'users', uid, 'logs')
+  const blockRef = (uid: string) => doc(db, 'blocks', uid)
   const friendshipRef = (id: string) => doc(db, 'friendships', id)
   const friendshipsOf = (uid: string) => query(collection(db, 'friendships'), where('users', 'array-contains', uid))
 
@@ -137,6 +139,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       if (!name) throw new UserError('Enter your name.')
       if (name.length > 40) throw new UserError('Use at most 40 characters for your name.')
       if (!USERNAME.test(username)) throw new UserError('Use 3 to 20 letters, digits or underscores for the username.')
+      if (isOffensive(name) || isOffensive(username)) throw new UserError(OFFENSIVE)
       await holdSession(async () => {
         const { user } = await createUserWithEmailAndPassword(auth, input.email.trim(), input.password)
         try {
@@ -196,6 +199,17 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       await deleteUser(user)
     }),
 
+    watchAccess(uid, onData, onError) {
+      let admin: boolean | undefined
+      let blocked: boolean | undefined
+      const update = () => { if (admin !== undefined && blocked !== undefined) onData({ admin, blocked }) }
+      const stops = [
+        onSnapshot(doc(db, 'admins', uid), (snap) => { admin = snap.exists(); update() }, onError),
+        onSnapshot(blockRef(uid), (snap) => { blocked = snap.exists(); update() }, onError),
+      ]
+      return () => stops.forEach((stop) => stop())
+    },
+
     watchUserData(uid, onData, onError) {
       const parts: Partial<UserData> = {}
       let missing: ReturnType<typeof setTimeout> | undefined
@@ -219,7 +233,10 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       return () => { clearTimeout(missing); stops.forEach((stop) => stop()) }
     },
 
-    updateProfile: (uid, patch) => settle(updateDoc(profileRef(uid), patch)),
+    async updateProfile(uid, patch) {
+      if (patch.name && isOffensive(patch.name)) throw new UserError(OFFENSIVE)
+      await settle(updateDoc(profileRef(uid), patch))
+    },
     updateSettings(uid, patch) {
       const batch = writeBatch(db)
       patchSettings(batch, uid, patch)
@@ -291,5 +308,30 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
         throw error
       }
     }),
+
+    loadPeople: () => friendly(async () => {
+      const [profiles, blocks] = await Promise.all([getDocsFromServer(collection(db, 'profiles')), getDocsFromServer(collection(db, 'blocks'))])
+      const blocked = new Set(blocks.docs.map((d) => d.id))
+      return profiles.docs
+        .map((d): Person => ({ ...(d.data() as Omit<Profile, 'uid'>), uid: d.id, blocked: blocked.has(d.id) }))
+        .sort((a, b) => b.createdAt - a.createdAt)
+    }),
+    renamePerson: (person, newName, newUsername) => friendly(async () => {
+      const name = newName.trim()
+      const username = cleanUsername(newUsername)
+      if (!name) throw new UserError('Enter a name.')
+      if (!USERNAME.test(username)) throw new UserError('Use 3 to 20 letters, digits or underscores for the username.')
+      if (isOffensive(name) || isOffensive(username)) throw new UserError(OFFENSIVE)
+      await runTransaction(db, async (tx) => {
+        if (username !== person.username) {
+          if ((await tx.get(usernameRef(username))).exists()) throw new UserError(TAKEN)
+          tx.set(usernameRef(username), { uid: person.uid })
+          tx.delete(usernameRef(person.username))
+        }
+        tx.update(profileRef(person.uid), { name, username })
+      })
+    }),
+    setBlocked: (uid, blocked, adminUid) =>
+      settle(blocked ? setDoc(blockRef(uid), { by: adminUid, createdAt: Date.now() }) : deleteDoc(blockRef(uid))),
   }
 }

@@ -1,5 +1,6 @@
 import type { Friendship, Profile, Session, WorkoutLog } from '../types'
 import { addDays, todayKey } from '../lib/dates'
+import { OFFENSIVE, isOffensive } from '../lib/names'
 import { DEFAULT_SETTINGS, USERNAME, UserError, cleanUsername, type Backend, type UserData } from './backend'
 
 const KEY = 'nextload-local-1'
@@ -67,6 +68,7 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
       const handle = cleanUsername(username)
       if (!name.trim()) throw new UserError('Enter your name.')
       if (!USERNAME.test(handle)) throw new UserError('Use 3 to 20 letters, digits or underscores for the username.')
+      if (isOffensive(name) || isOffensive(handle)) throw new UserError(OFFENSIVE)
       if (state.data) throw new UserError('This browser already has an account. Log in instead.')
       commit({
         session: { uid: UID, email },
@@ -82,11 +84,18 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
     async sendPasswordReset() { /* nothing to reset here */ },
     async deleteAccount() { commit({ session: null, data: null, friendships: [] }) },
 
+    watchAccess(_uid, onData) {
+      queueMicrotask(() => onData({ admin: false, blocked: false }))
+      return () => {}
+    },
     watchUserData(_uid, onData) {
       let last: UserData | null = null
       return watch(() => { if (state.data && state.data !== last) onData((last = state.data)) })
     },
-    async updateProfile(_uid, patch) { change((d) => ({ ...d, profile: { ...d.profile, ...patch } })) },
+    async updateProfile(_uid, patch) {
+      if (patch.name && isOffensive(patch.name)) throw new UserError(OFFENSIVE)
+      change((d) => ({ ...d, profile: { ...d.profile, ...patch } }))
+    },
     async updateSettings(_uid, patch) { change((d) => ({ ...d, settings: { ...d.settings, ...patch } })) },
     async saveWorkout(_uid, workout, patch) {
       change((d) => ({ ...d, workouts: upsert(d.workouts, workout, (w) => w.id === workout.id), settings: { ...d.settings, ...patch } }))
@@ -112,5 +121,10 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
     async acceptFriend(_uid, id) { commit({ ...state, friendships: state.friendships.map((f) => (f.id === id ? { ...f, status: 'accepted' } : f)) }) },
     async removeFriend(_uid, id) { commit({ ...state, friendships: state.friendships.filter((f) => f.id !== id) }) },
     async loadFriendLogs(uid) { return uid === 'alex' ? sampleLogs() : uid === 'robin' ? null : [] },
+
+    // There are no other people in this browser, so there is nothing to manage.
+    async loadPeople() { return [] },
+    async renamePerson() {},
+    async setBlocked() {},
   }
 }

@@ -1,0 +1,5 @@
+.people { list-style: none; padding: 0 }
+.person { display: grid; gap: 14px; border-top: 1px solid var(--line); padding: 16px 0 }
+.person:last-child { padding-bottom: 0 }
+.rename { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end }
+@media (max-width: 640px) { .rename { grid-template-columns: minmax(0, 1fr) } }
