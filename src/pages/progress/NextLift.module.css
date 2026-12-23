@@ -1,0 +1,38 @@
+.hero { display: grid; grid-template: "picture facts" auto "picture act" 1fr / minmax(0, 320px) minmax(0, 1fr); gap: 20px 28px; align-items: start }
+.hero > :global(.picture) { grid-area: picture }
+.facts { grid-area: facts }
+.act { grid-area: act; display: grid; justify-items: start; gap: 16px }
+.weight { font-size: clamp(48px, 7vw, 64px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; margin: 6px 0 4px }
+.weight.words { font-size: clamp(34px, 5vw, 48px) }
+.wins { display: grid; gap: 8px; max-width: 480px; width: 100% }
+.wins > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-width: 280px }
+.wins i { height: 8px; border-radius: 4px; background: var(--soft) }
+.wins i.won { background: var(--accent) }
+.wins p { font-size: 15px }
+
+.title { margin-bottom: 14px }
+.days { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px }
+.days a { display: grid; align-content: start; justify-items: center; height: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 6px; text-align: center; text-decoration: none }
+.days a:hover { border-color: var(--edge) }
+.days b { font-size: 22px; font-weight: 600; white-space: nowrap }
+.name, .change { font-size: 14px; color: var(--muted) }
+.date { font-size: 15px }
+.name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.change { display: flex; align-items: center; gap: 2px }
+.change svg { width: 16px }
+.days a.up { border-color: var(--accent) }
+.same b { color: var(--muted) }
+.up b { font-weight: 700 }
+.up .change { color: var(--accent); font-weight: 600 }
+
+@media (max-width: 640px) {
+  .hero { grid-template: "facts picture" auto "act act" auto / minmax(0, 1fr) 112px; gap: 16px 12px }
+  .act { justify-items: stretch }
+  .wins > div { max-width: none }
+  /* One line for each day: day and workout on the left, weight and change on the right. */
+  .days { grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--card); border: 1px solid var(--frame); border-radius: 20px; padding: 6px }
+  .days li + li { border-top: 1px solid var(--line) }
+  .days a, .days a.up { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 0 12px; text-align: left; background: none; border: 0; padding: 10px }
+  .days b { grid-area: 1 / 2; justify-self: end; font-size: 20px }
+  .change { grid-area: 2 / 2; justify-self: end }
+}

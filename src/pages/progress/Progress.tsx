@@ -3,6 +3,7 @@ import { useApp } from '../../data/app'
 import { shortDate } from '../../lib/dates'
 import { plural } from '../../lib/format'
 import { byNextDay, otherExercises } from './lifts'
+import { Overview } from './Overview'
 import { PickRow } from './PickRow'
 
 /** First step: choose one of your workouts. */
@@ -37,6 +38,7 @@ export default function Progress() {
           <PickRow to="/progress/other" picture={pictureOf(others)} name="Other exercises" detail="Not in a workout now" value={plural(others.length, 'exercise')} />
         )}
       </ul>
+      <Overview />
     </>
   )
 }

@@ -1,5 +1,6 @@
-import { isDone, type Plan, type PlannedDay, type PlannedExercise } from '../../lib/progression'
-import type { Workout, WorkoutLog } from '../../types'
+import { dayMonth, daysBetween, monthName } from '../../lib/dates'
+import { isDone, type Plan, type PlannedDay, type PlannedExercise, type WeightPoint } from '../../lib/progression'
+import type { DateKey, Workout, WorkoutLog } from '../../types'
 
 export interface ComingLift {
   day: PlannedDay
@@ -29,3 +30,37 @@ export function otherExercises(workouts: readonly Workout[], logs: readonly Work
     .flatMap((l) => l.items.map((i) => i.exerciseId).filter((id) => isDone(l.entries[id])))
   return [...new Set(done)].filter((id) => !current.has(id))
 }
+
+/** How much the weight changed between the first and the last lift, or nothing before the second lift. */
+export function gainOf(history: readonly WeightPoint[]) {
+  const first = history[0]
+  const now = history.at(-1)
+  if (!first || !now || history.length < 2) return undefined
+  return { from: first.weight, to: now.weight, kg: now.weight - first.weight, since: first.date }
+}
+
+/** "October" with "in", or a day with "on" when it was this month. The year is added when it is not clear. */
+export function sinceText(date: DateKey, today: DateKey): [string, 'in' | 'on'] {
+  if (date.slice(0, 7) === today.slice(0, 7)) return [dayMonth(date), 'on']
+  return [monthName(date, daysBetween(date, today) > 300), 'in']
+}
+
+/** The exercises before and after this one in a workout. */
+export function neighbors(workout: Workout, exerciseId: string) {
+  const ids = workout.items.map((i) => i.exerciseId)
+  const index = ids.indexOf(exerciseId)
+  return { index, count: ids.length, previous: ids[index - 1], next: index < 0 ? undefined : ids[index + 1] }
+}
+
+export const RANGES = [{ name: '3 months', days: 91 }, { name: '1 year', days: 365 }, { name: 'All', days: Infinity }] as const
+
+/** The time ranges that show less than everything, and "All". Empty when there is nothing to choose. */
+export function rangesFor(history: readonly WeightPoint[], today: DateKey) {
+  const age = history[0] ? daysBetween(history[0].date, today) : 0
+  const ranges = RANGES.filter((r) => r.days < age || r.days === Infinity)
+  return ranges.length > 1 ? ranges : []
+}
+
+/** The lifts of the last days. The latest lift always stays, so the graph is never empty. */
+export const lastDays = (history: readonly WeightPoint[], days: number, today: DateKey) =>
+  history.filter((p, i) => i === history.length - 1 || daysBetween(p.date, today) <= days)

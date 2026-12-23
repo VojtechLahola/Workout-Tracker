@@ -1,0 +1,17 @@
+.facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 8px 40px; margin: 18px 0 0 }
+.facts > div { display: flex; flex-direction: column }
+.facts dt { font-size: 14px; color: var(--muted) }
+.facts dd { margin: 0; font-size: 20px; font-weight: 600 }
+.ranges { margin-top: 18px; gap: 8px }
+.chart, .best { margin-top: 20px }
+.rule { margin-top: 20px; font-size: 15px }
+.list { margin-top: 8px }
+.rule + .list { margin-top: 12px }
+.list summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600 }
+.list summary::before { content: "+"; width: 22px; color: var(--accent) }
+.list[open] summary::before { content: "–" }
+.table { border-collapse: collapse; width: 100% }
+.table :is(th, td) { text-align: left; padding: 9px 0; border-top: 1px solid var(--line) }
+.table th { color: var(--muted); font-weight: 400 }
+.table :is(th, td):last-child { text-align: right }
+@media (max-width: 640px) { .facts { justify-content: space-between; column-gap: 12px } .facts dd { font-size: 18px } }

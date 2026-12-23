@@ -2,8 +2,8 @@ import { Link, Navigate, useParams } from 'react-router'
 import { Back } from '../../components/Back'
 import { useApp } from '../../data/app'
 import { relativeDate, shortDate } from '../../lib/dates'
-import { setsLabel, weightLabel } from '../../lib/format'
-import { comingLifts, otherExercises } from './lifts'
+import { kg, setsLabel, weightLabel } from '../../lib/format'
+import { comingLifts, gainOf, otherExercises, sinceText } from './lifts'
 import { PickRow } from './PickRow'
 import styles from './Progress.module.css'
 
@@ -27,11 +27,18 @@ export default function ProgressWorkout() {
         {workout.items.map(({ exerciseId: id, sets, reps }) => {
           const exercise = catalog.get(id)
           const lift = comingLifts(plan, id, workoutId)[0]
+          const gain = gainOf(plan.history(id))
           return (
             <PickRow key={id} to={`/progress/workout/${workoutId}/${id}`} picture={id} name={exercise?.name ?? 'Unknown exercise'}
               detail={setsLabel(lift?.item.sets ?? sets, lift?.item.reps ?? reps, exercise?.unit)}
+              more={gain && gain.kg > 0 ? `+${kg(gain.kg)} kg since ${sinceText(gain.since, today)[0]}` : undefined}
               value={lift ? weightLabel(lift.item.weight) : 'No day yet'}
-              note={lift && <span className="muted">{lift.day.date === today ? 'Today' : shortDate(lift.day.date)}</span>} />
+              note={lift && (
+                <>
+                  <span className="muted">{lift.day.date === today ? 'Today' : shortDate(lift.day.date)}</span>
+                  {lift.item.increase > 0 && <span className="accent">Up {kg(lift.item.increase)} kg</span>}
+                </>
+              )} />
           )
         })}
       </ul>
