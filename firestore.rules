@@ -5,32 +5,70 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    // Admins are added by hand in the Firebase console. Nobody can make themselves one.
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    // Blocked people can still see and delete their own data, but not save anything or look at others.
+    function isActive() { return signedIn() && !exists(/databases/$(database)/documents/blocks/$(request.auth.uid)); }
     function text(value, max) { return value is string && value.size() > 0 && value.size() <= max; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function profilePath(uid) { return /databases/$(database)/documents/profiles/$(uid); }
     function usernamePath(name) { return /databases/$(database)/documents/usernames/$(name); }
 
-    // The public part of an account. It can be opened by id, never listed.
+    // Offensive names. src/lib/names.ts has the same words and explains them.
+    function plain(name) {
+      return name.lower()
+        .replace('[áàâäãå@4]', 'a').replace('[čç]', 'c').replace('[éèêëě3]', 'e').replace('[íìîï1!]', 'i')
+        .replace('[óòôöõ0]', 'o').replace('[š$5]', 's').replace('[úùûüů]', 'u').replace('[ýÿ]', 'y');
+    }
+    function decent(name) {
+      return !plain(name).replace('[^a-z]', '').matches('.*(fuck|nigger|nigga|faggot|bitch|whore|pussy|hitler|cunt|kurva|kurvy|kokot|curak|zmrd|mrdk|mrdat|buzerant|jebat|zjeb|vyjeb|hovno|prdel).*')
+        && !plain(name).matches('(.*[^a-z])?(nazi|shit|slut|sluts|rapist|rape|porn|porno|penis|vagina|kkk|retard|negr|pica|picus|debil|kunda|sracka|asshole|dickhead|sieg heil|heil)([^a-z].*)?');
+    }
+
+    match /admins/{uid} {
+      allow get: if isMe(uid);
+    }
+    match /blocks/{uid} {
+      allow get: if isMe(uid);
+      allow list: if isAdmin();
+      // Admins can not block each other or themselves.
+      allow create: if isAdmin() && !exists(/databases/$(database)/documents/admins/$(uid))
+        && request.resource.data.keys().hasOnly(['by', 'createdAt'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.createdAt is int;
+      allow delete: if isAdmin();
+    }
+
+    // The public part of an account. It can be opened by id. Only admins can list everyone.
     match /profiles/{uid} {
       function valid(p) {
         return p.keys().hasOnly(['name', 'username', 'share', 'createdAt'])
-          && text(p.name, 40) && p.username is string && p.share is bool && p.createdAt is int;
+          && text(p.name, 40) && decent(p.name) && p.username is string && p.share is bool && p.createdAt is int;
       }
-      allow get: if signedIn();
+      allow get: if isActive() || isMe(uid);
+      allow list: if isAdmin();
       // A profile and its username are always created and deleted together.
-      allow create: if isMe(uid) && valid(request.resource.data)
+      allow create: if isActive() && isMe(uid) && valid(request.resource.data)
         && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
-      allow update: if isMe(uid) && valid(request.resource.data) && changed().hasOnly(['name', 'share']);
+      allow update: if isActive() && isMe(uid) && valid(request.resource.data) && changed().hasOnly(['name', 'share']);
+      // Admins can rename someone. The new username must then belong to that person, and the old one must be free again.
+      allow update: if isAdmin() && valid(request.resource.data) && changed().hasOnly(['name', 'username'])
+        && (request.resource.data.username == resource.data.username
+          || (getAfter(usernamePath(request.resource.data.username)).data.uid == uid && !existsAfter(usernamePath(resource.data.username))));
       allow delete: if isMe(uid) && !existsAfter(usernamePath(resource.data.username));
     }
 
     // Says who has a username. The username is the document id, so it can only be taken once.
     match /usernames/{username} {
-      allow get: if signedIn();
-      allow create: if signedIn() && username.matches('^[a-z0-9_]{3,20}$')
+      allow get: if isActive();
+      allow create: if isActive() && username.matches('^[a-z0-9_]{3,20}$') && decent(username)
         && request.resource.data == { 'uid': request.auth.uid }
         && getAfter(profilePath(request.auth.uid)).data.username == username;
       allow delete: if isMe(resource.data.uid) && !existsAfter(profilePath(request.auth.uid));
+      // An admin renaming someone, see profiles.
+      allow create: if isAdmin() && username.matches('^[a-z0-9_]{3,20}$') && decent(username)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && getAfter(profilePath(request.resource.data.uid)).data.username == username;
+      allow delete: if isAdmin() && getAfter(profilePath(resource.data.uid)).data.username != username;
     }
 
     // Private settings.
@@ -42,7 +80,7 @@ service cloud.firestore {
           && (!('startWeights' in s) || (s.startWeights is map && s.startWeights.size() <= 1000));
       }
       allow read, delete: if isMe(uid);
-      allow create, update: if isMe(uid) && validSettings(request.resource.data);
+      allow create, update: if isActive() && isMe(uid) && validSettings(request.resource.data);
 
       match /workouts/{id} {
         function validWorkout(w) {
@@ -51,7 +89,7 @@ service cloud.firestore {
             && w.items is list && w.items.size() <= 40;
         }
         allow read, delete: if isMe(uid);
-        allow create, update: if isMe(uid) && validWorkout(request.resource.data);
+        allow create, update: if isActive() && isMe(uid) && validWorkout(request.resource.data);
       }
 
       match /logs/{date} {
@@ -69,8 +107,8 @@ service cloud.firestore {
           return get(profilePath(uid)).data.share == true
             && get(/databases/$(database)/documents/friendships/$(id)).data.status == 'accepted';
         }
-        allow read: if isMe(uid) || (signedIn() && sharedWithMe());
-        allow create, update: if isMe(uid) && validLog(request.resource.data);
+        allow read: if isMe(uid) || (isActive() && sharedWithMe());
+        allow create, update: if isActive() && isMe(uid) && validLog(request.resource.data);
         allow delete: if isMe(uid);
       }
     }
@@ -86,9 +124,9 @@ service cloud.firestore {
           && exists(profilePath(f.users[0])) && exists(profilePath(f.users[1]));
       }
       allow read, delete: if signedIn() && request.auth.uid in resource.data.users;
-      allow create: if signedIn() && validRequest(request.resource.data);
+      allow create: if isActive() && validRequest(request.resource.data);
       // Only the person who was asked can accept, and nothing else can change.
-      allow update: if signedIn() && request.auth.uid in resource.data.users
+      allow update: if isActive() && request.auth.uid in resource.data.users
         && request.auth.uid != resource.data.from
         && changed().hasOnly(['status']) && request.resource.data.status == 'accepted';
     }
