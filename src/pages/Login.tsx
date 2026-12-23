@@ -5,6 +5,7 @@ import { Footer } from '../components/Shell'
 import { useAction } from '../components/useAction'
 import { useBackend } from '../data/app'
 import { USERNAME, cleanUsername } from '../data/backend'
+import { OFFENSIVE, isOffensive } from '../lib/names'
 import styles from './Login.module.css'
 import { Field } from './people/Field'
 
@@ -41,8 +42,8 @@ export default function Login({ mode }: { mode: 'login' | 'signup' }) {
     const input = read(e.currentTarget)
     const { name, username, email, password } = input
     const found: Errors = {
-      name: joining && !name ? 'Enter your name.' : undefined,
-      username: joining && !USERNAME.test(username) ? 'Use 3 to 20 letters, digits or underscores.' : undefined,
+      name: joining && !name ? 'Enter your name.' : joining && isOffensive(name) ? OFFENSIVE : undefined,
+      username: joining && !USERNAME.test(username) ? 'Use 3 to 20 letters, digits or underscores.' : joining && isOffensive(username) ? OFFENSIVE : undefined,
       email: emailError(email),
       password: !password ? 'Enter a password.' : joining && !local && password.length < 8 ? 'Use 8 or more characters.' : undefined,
     }
