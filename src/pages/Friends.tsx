@@ -5,12 +5,14 @@ import { Icon } from '../components/Icon'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { cleanUsername } from '../data/backend'
+import { minutesOf } from '../lib/logEdit'
 import type { Friendship, Profile } from '../types'
 import styles from './Friends.module.css'
 import { Field } from './people/Field'
 import { agoLabel, byCount, finishedLogs, streakText, workoutsThisWeek } from './people/friendStats'
 import { OwnUsername } from './people/OwnUsername'
 import { useAllFriendLogs, useFriendships, type FriendLogs } from './people/useFriends'
+import { duration } from './schedule/day'
 
 export default function Friends() {
   const { friendships, failed } = useFriendships()
@@ -59,12 +61,13 @@ function FriendRow({ friend, logs }: { friend: Profile; logs: FriendLogs }) {
   const { logs: mine, today } = useApp()
   const shared = Array.isArray(logs) ? logs : []
   const last = finishedLogs(shared)[0]
+  const minutes = minutesOf(last)
   const count = workoutsThisWeek(shared, today)
   const streak = streakText(shared, mine, today)
   const text = logs === 'failed' ? 'Workouts could not be loaded'
     : logs === undefined ? 'Loading...'
     : logs === null ? 'Does not share progress'
-    : last ? `${last.name}, ${agoLabel(last.date, today)}` : 'No workouts yet'
+    : last ? `${last.name}, ${agoLabel(last.date, today)}${minutes === undefined ? '' : `, ${duration(minutes)}`}` : 'No workouts yet'
   return (
     <li>
       <Link className={styles.friend} to={`/friends/${friend.uid}`}>

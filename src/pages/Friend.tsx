@@ -8,12 +8,14 @@ import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { monthName } from '../lib/dates'
 import { kg, plural, weightLabel } from '../lib/format'
+import { minutesOf } from '../lib/logEdit'
 import { liftHistory, type WeightPoint } from '../lib/progression'
 import type { Profile, WorkoutLog } from '../types'
 import styles from './Friend.module.css'
 import { Confirm } from './people/Confirm'
-import { compareLifts, finishedLogs, heaviestLifts, streakText, whenLabel, type Lift } from './people/friendStats'
+import { compareLifts, finishedLogs, heaviestLifts, isOwn, setsText, startFromLog, streakText, whenLabel, type Lift } from './people/friendStats'
 import { useFriendLogs, useFriendships } from './people/useFriends'
+import { duration } from './schedule/day'
 
 export default function Friend() {
   const { uid } = useParams()
@@ -82,30 +84,74 @@ function FriendProgress({ friend }: { friend: Profile }) {
 
 const useExerciseName = () => {
   const { catalog } = useApp()
-  return (id: string) => catalog.get(id)?.name ?? 'Unknown exercise'
+  return (id: string) => isOwn(id) ? 'Their own exercise' : catalog.get(id)?.name ?? 'Unknown exercise'
 }
 
 function Comparison({ friend, logs }: { friend: Profile; logs: WorkoutLog[] }) {
   const app = useApp()
   const both = compareLifts(app.logs, logs)
-  const others = heaviestLifts(logs).filter((lift) => !both.some((b) => b.id === lift.id)).slice(0, 6)
+  const others = heaviestLifts(logs).filter((lift) => !isOwn(lift.id) && !both.some((b) => b.id === lift.id)).slice(0, 6)
   return (
     <section className="two">
       {both.length > 0 ? <BestLifts friend={friend} logs={logs} lifts={both} /> : (
         <div className="card">
           <h2>Nothing to compare yet</h2>
-          <p className={`muted ${styles.below}`}>When you have both finished the same exercise with a weight, your best lifts stand side by side here.</p>
+          <p className={`muted ${styles.below}`}>When you have both done the same exercise with a weight, your best lifts stand side by side here.</p>
           <Link className="link" to="/schedule">Open your schedule</Link>
         </div>
       )}
       <div className="stack">
         {others.length > 0 && <OtherLifts title={both.length ? `Only ${friend.name} did` : `Best lifts of ${friend.name}`} lifts={others} />}
-        <div className={`card ${styles.facts}`}>
-          <h2 className={styles.title}>Recent workouts</h2>
-          {logs.slice(0, 5).map((l) => <p className="kv" key={l.date}><b>{l.name}</b><span className={`muted ${styles.value}`}>{whenLabel(l.date, app.today)}</span></p>)}
-        </div>
+        <RecentWorkouts friend={friend} logs={logs} />
       </div>
     </section>
+  )
+}
+
+const RECENT = 5
+
+/** The last workouts. Each one opens to show its sets, and can be copied. */
+function RecentWorkouts({ friend, logs }: { friend: Profile; logs: WorkoutLog[] }) {
+  const { today } = useApp()
+  const [open, setOpen] = useState<string | null>(null)
+  const [count, setCount] = useState(RECENT)
+  return (
+    <div className={`card ${styles.recent}`}>
+      <h2 className={styles.title}>Recent workouts</h2>
+      <ul className={styles.lifts}>
+        {logs.slice(0, count).map((log) => {
+          const minutes = minutesOf(log)
+          return (
+            <li key={log.date}>
+              <button className={styles.workout} aria-expanded={open === log.date} onClick={() => setOpen(open === log.date ? null : log.date)}>
+                <Icon name={open === log.date ? 'up' : 'down'} />
+                <span><b>{log.name}</b><span className={`muted ${styles.when}`}>{whenLabel(log.date, today)}{minutes !== undefined && `, ${duration(minutes)}`}</span></span>
+              </button>
+              {open === log.date && <WorkoutSets friend={friend} log={log} />}
+            </li>
+          )
+        })}
+      </ul>
+      {logs.length > count && <button className="link" onClick={() => setCount(count + 10)}>Show more</button>}
+    </div>
+  )
+}
+
+function WorkoutSets({ friend, log }: { friend: Profile; log: WorkoutLog }) {
+  const { catalog } = useApp()
+  const exerciseName = useExerciseName()
+  const start = startFromLog(log, friend.name, catalog)
+  const left = log.items.length - start.items.length
+  return (
+    <div className={styles.sets}>
+      <ul>
+        {log.items.map(({ exerciseId: id }) => (
+          <li key={id}><span>{exerciseName(id)}</span><span className="muted">{setsText(log.entries[id], catalog.get(id)?.unit) || 'Not done'}</span></li>
+        ))}
+      </ul>
+      {start.items.length > 0 && <Link className="secondary" to="/build" state={{ start }}>Copy this workout</Link>}
+      {left > 0 && <p className="muted small">{start.items.length ? `The copy leaves out ${plural(left, 'exercise')} that only ${friend.name} has.` : `This workout cannot be copied. Only ${friend.name} has its exercises.`}</p>}
+    </div>
   )
 }
 

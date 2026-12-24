@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import type { WorkoutLog } from '../../types'
-import { agoLabel, byCount, commonExercises, compareLifts, finishedLogs, heaviestLifts, streakText, whenLabel, workoutsThisWeek } from './friendStats'
+import type { Exercise, WorkoutLog } from '../../types'
+import { agoLabel, byCount, commonExercises, compareLifts, finishedLogs, heaviestLifts, setsText, startFromLog, streakText, whenLabel, workoutsThisWeek } from './friendStats'
 
 const log = (date: string, weights: Record<string, number>, done = true): WorkoutLog => ({
   date, workoutId: 'w', name: 'Workout', items: [],
@@ -60,4 +60,27 @@ it('puts your streak next to the streak of a friend', () => {
   expect(streakText(theirs, [log('2026-12-15', { a: 1 })], '2026-12-23')).toBe('Streak: 2 weeks, yours: 1')
   expect(streakText(theirs.slice(1), [], '2026-12-23')).toBe('Streak: 1 week, yours: 0')
   expect(streakText([log('2026-12-01', { a: 1 })], theirs, '2026-12-23')).toBe('')
+})
+
+it('does not compare exercises people made themselves', () => {
+  expect(commonExercises([log('2026-12-01', { 'own-1': 60 })], [log('2026-12-01', { 'own-1': 60 })])).toEqual([])
+})
+
+it('writes the sets with the weight of each set', () => {
+  const sets = (...all: [reps: number, weight?: number, done?: boolean][]) =>
+    ({ weight: 70, target: 6, sets: all.map(([reps, weight, done = true]) => ({ reps, done, ...(weight !== undefined && { weight }) })) })
+  expect(setsText(sets([6], [6], [6]), 'reps')).toBe('3 sets of 6 reps at 70 kg')
+  expect(setsText(sets([6], [5], [8, 62.5], [9, 62.5, false]), 'reps')).toBe('6, 5 reps at 70 kg, 1 set of 8 reps at 62.5 kg')
+  expect(setsText({ ...sets([45], [45]), weight: 0 }, 'seconds')).toBe('2 sets of 45 seconds with body weight')
+  expect(setsText(sets([45], [30]))).toBe('sets of 45, 30 at 70 kg')
+  expect(setsText(sets([6, 70, false]), 'reps')).toBe('')
+  expect(setsText(undefined, 'reps')).toBe('')
+})
+
+it('copies a workout without own exercises and keeps supersets whole', () => {
+  const catalog = new Map(['a', 'b', 'c'].map((id) => [id, { id } as Exercise]))
+  const item = (exerciseId: string, more = {}) => ({ exerciseId, sets: 3, reps: 8, ...more })
+  const next = { withNext: true }
+  const copied = startFromLog({ ...log('2026-12-01', {}), items: [item('a', next), item('own-1'), item('b', next), item('own-2', next), item('c')] }, 'Alex', catalog)
+  expect(copied).toEqual({ from: 'Workout by Alex', name: 'Workout', items: [item('a'), item('b', next), item('c')] })
 })

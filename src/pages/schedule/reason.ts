@@ -1,6 +1,6 @@
 import type { DateKey, Exercise, WorkoutLog } from '../../types'
 import type { AppData } from '../../data/app'
-import { WINS_TO_INCREASE, type Plan, type PlannedExercise } from '../../lib/progression'
+import { MISSES_TO_LOWER, WINS_TO_INCREASE, type Plan, type PlannedExercise } from '../../lib/progression'
 import { weightLabel } from '../../lib/format'
 
 /** True when nothing before `date` was lifted or is planned, so the weight is the start weight. */
@@ -28,13 +28,21 @@ export function weightReason(planned: PlannedExercise, exercise: Exercise | unde
 
   const hold = exercise.unit === 'seconds'
   const goal = hold ? 'hold every set for the full time' : 'finish every rep'
-  const start = !planned.increase
+  const lowered = planned.lowered && `${planned.lowered.by} kg less, because ${planned.lowered.why === 'break' ? 'you did not do this exercise for more than 3 weeks' : `you missed reps ${MISSES_TO_LOWER} times in a row. A lighter start helps you get past it`}.`
+  const start = lowered ?? (!planned.increase
     ? first ? 'This is your start weight.' : 'Same weight as last time.'
     : certain
       ? `Up ${weightLabel(planned.increase)}, because you ${hold ? 'held every set for the full time' : 'finished every rep'} ${WINS_TO_INCREASE} times in a row.`
-      : `Up ${weightLabel(planned.increase)}, if you ${goal} until then.`
+      : `Up ${weightLabel(planned.increase)}, if you ${goal} until then.`)
 
   const after = WINS_TO_INCREASE - planned.wins - 1
   const when = after === 0 ? 'this time' : after === 1 ? 'in this workout and the next one' : `in this workout and the next ${after}`
   return `${start} ${goal[0]!.toUpperCase()}${goal.slice(1)} ${when}, and you move up to ${weightLabel(planned.weight + exercise.step)}.`
+}
+
+/** "Heaviest weight and strongest set": what was better than ever before. */
+export function recordLabel(kinds: readonly ('weight' | 'oneRepMax' | 'reps')[], unit: Exercise['unit'] = 'reps') {
+  const labels = { weight: 'heaviest weight', oneRepMax: 'strongest set', reps: unit === 'seconds' ? 'longest hold' : 'most reps' }
+  const text = kinds.map((k) => labels[k]).join(' and ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }

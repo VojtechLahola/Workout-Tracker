@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Exercise, LoggedExercise, Workout, WorkoutLog } from '../../types'
 import { addDays } from '../../lib/dates'
 import { buildPlan } from '../../lib/progression'
-import { aboutTime as time, chooseToday, continueWith, dayStats, goingUp, isStarted } from './day'
+import { aboutTime as time, chooseToday, dayStats, freestyle, isStarted, nextChanges } from './day'
 
 const today = '2026-12-23' // a Wednesday
 const exercise = (id: string, more: Partial<Exercise> = {}): Exercise =>
@@ -36,19 +36,27 @@ describe('a day', () => {
     expect(isStarted(logOf({ bench: entry(65, 5, false, false) }))).toBe(false)
     expect(isStarted(logOf({ bench: entry(65, 5, true, false) }))).toBe(true)
   })
-  it('continues with the exercise that was left halfway', () => {
-    const half = logOf({ plank: entry(0, 45, true, false) })
-    expect(continueWith(planWith([]).days.get(today)!, undefined)?.exerciseId).toBe('bench')
-    expect(continueWith(planWith([half]).days.get(today)!, half)?.exerciseId).toBe('plank')
-  })
   it('knows which weights go up next time', () => {
     const all = { bench: entry(60, 5, true, true), plank: entry(0, 45, true, true) }
     const logs = [-14, -7, 0].map((n) => logOf(all, addDays(today, n)))
     const plan = planWith(logs)
-    expect(goingUp(plan, plan.days.get(today)!)).toEqual([{ exerciseId: 'bench', date: addDays(today, 7), weight: 62.5, increase: 2.5 }])
+    expect(nextChanges(plan, plan.days.get(today)!).up).toEqual([{ exerciseId: 'bench', date: addDays(today, 7), weight: 62.5, increase: 2.5 }])
     const early = planWith(logs.slice(1))
-    expect(goingUp(early, early.days.get(today)!)).toEqual([])
+    expect(nextChanges(early, early.days.get(today)!).up).toEqual([])
   })
+})
+
+it('lowers a weight that is stuck instead of raising it', () => {
+  const missed = { bench: { weight: 60, target: 5, sets: [{ reps: 3, done: true }] } }
+  const plan = planWith([-14, -7, 0].map((n) => logOf(missed, addDays(today, n))))
+  const { up, down } = nextChanges(plan, plan.days.get(today)!)
+  expect(up).toEqual([])
+  expect(down).toMatchObject([{ exerciseId: 'bench', weight: 52.5, lowered: { by: 7.5, why: 'stuck' } }])
+})
+
+it('starts a freestyle workout with one exercise', () => {
+  expect(freestyle(catalog.get('bench')!)).toEqual({ id: 'freestyle', name: 'Freestyle workout', items: [{ exerciseId: 'bench', sets: 3, reps: 8 }] })
+  expect(freestyle(catalog.get('plank')!).items[0]!.reps).toBe(30)
 })
 
 describe('chooseToday', () => {

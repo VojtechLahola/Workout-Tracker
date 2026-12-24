@@ -8,6 +8,7 @@ import { WEEKDAYS, addDays, dayMonth, isDateKey, mondayOf } from '../lib/dates'
 import { kg, setsLabel } from '../lib/format'
 import { PLAN_DAYS, type PlannedDay, type PlannedExercise } from '../lib/progression'
 import type { DateKey } from '../types'
+import { LOG_BACK_DAYS } from './schedule/day'
 import { DayPanel } from './schedule/DayPanel'
 import { isFirstTime, weightOn } from './schedule/reason'
 import { WeekPlan } from './schedule/WeekPlan'
@@ -20,7 +21,9 @@ export default function Schedule() {
   const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
 
-  const firstWeek = mondayOf(logs[0] && logs[0].date < today ? logs[0].date : today)
+  // Workouts from the last weeks can still be logged, so those weeks can always be opened.
+  const back = addDays(today, -LOG_BACK_DAYS)
+  const firstWeek = mondayOf(logs[0] && logs[0].date < back ? logs[0].date : back)
   const lastDay = addDays(today, PLAN_DAYS - 1)
   const selected = isDateKey(date) && date >= firstWeek && date <= lastDay ? date : today
   const day = plan.days.get(selected)
@@ -41,7 +44,7 @@ export default function Schedule() {
     <>
       <WeekPicker selected={selected} firstWeek={firstWeek} lastDay={lastDay} />
       <Streak />
-      {(workouts.length > 0 || day || selected < today) && <DayPanel key={selected} date={selected} heading={heading} onChosen={showToday} />}
+      <DayPanel key={selected} date={selected} heading={heading} onChosen={showToday} />
       {day && (
         <section>
           <h2 className={css.title}>Exercises</h2>
@@ -103,15 +106,17 @@ function ExerciseRow({ day, planned }: { day: PlannedDay; planned: PlannedExerci
   const id = planned.exerciseId
   const exercise = app.catalog.get(id)
   const log = app.logFor(day.date)
-  const setsDone = log?.entries[id]?.sets.filter((s) => s.done).length ?? 0
+  const sets = log?.entries[id]?.sets ?? []
+  const setsDone = sets.filter((s) => s.done).length
   const weight = weightOn(app, planned, log)
 
   let status = ''
   if (planned.done) status = 'Done'
-  else if (setsDone) status = `${setsDone} of ${planned.sets} sets`
+  else if (setsDone) status = `${setsDone} of ${sets.length} sets`
   else if (day.past) status = 'Not done'
   else if (!weight) status = ''
   else if (weight !== planned.weight) status = 'Your weight'
+  else if (planned.lowered) status = `${kg(planned.lowered.by)} kg less`
   else if (planned.increase) status = `Up ${kg(planned.increase)} kg`
   else status = isFirstTime(app.plan, id, day.date) ? 'Start weight' : 'Same weight'
 
@@ -122,6 +127,7 @@ function ExerciseRow({ day, planned }: { day: PlannedDay; planned: PlannedExerci
         <div>
           <h3>{exercise?.name ?? 'Unknown exercise'}</h3>
           <p className="muted">{setsLabel(planned.sets, planned.reps, exercise?.unit)}</p>
+          {planned.withNext && <p className="muted">Superset with next</p>}
         </div>
         <div className={css.weight}>
           {weight ? <b className="num">{kg(weight)} <small>kg</small></b>

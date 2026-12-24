@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Exercise } from '../../types'
 import type { PlannedExercise } from '../../lib/progression'
-import { weightReason } from './reason'
+import { recordLabel, weightReason } from './reason'
 
 const bench: Exercise = { id: 'bench', name: 'Bench', muscle: 'Chest', equipment: 'barbell', weighted: true, unit: 'reps', step: 2.5, poses: 2 }
 const plan = (p: Partial<PlannedExercise>): PlannedExercise => ({ exerciseId: 'bench', sets: 3, reps: 8, weight: 80, increase: 0, wins: 0, done: false, ...p })
@@ -21,4 +21,8 @@ test('start weights and body weight', () => {
   const pullUp = { ...bench, weighted: false }
   expect(weightReason(plan({ weight: 0 }), pullUp, known)).toMatch(/do not go up by themselves/)
   expect(weightReason(plan({ weight: 5 }), pullUp, known)).toContain('move up to 7.5 kg')
+})
+test('names records', () => {
+  expect(recordLabel(['weight', 'oneRepMax'])).toBe('Heaviest weight and strongest set')
+  expect(recordLabel(['reps'], 'seconds')).toBe('Longest hold')
 })

@@ -2,15 +2,18 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { Picture } from '../../components/Picture'
+import { useAction } from '../../components/useAction'
 import { useApp } from '../../data/app'
-import { longDate, relativeDate } from '../../lib/dates'
+import { daysBetween, longDate, relativeDate, weekdayIndex } from '../../lib/dates'
 import { kg, plural, weightLabel } from '../../lib/format'
 import { streakLabel, streakOf } from '../../lib/streak'
 import type { PlannedDay } from '../../lib/progression'
 import type { DateKey } from '../../types'
-import { aboutTime, continueWith, dayStats, goingUp } from './day'
+import { sessionSummary } from '../session/summary'
+import { LOG_BACK_DAYS, aboutTime, dayStats, duration, isStarted, nextChanges } from './day'
+import { recordLabel } from './reason'
 import { More } from './More'
-import { OtherWorkout, useDoToday } from './OtherWorkout'
+import { LogPast, OtherWorkout, useDoToday } from './OtherWorkout'
 import css from './DayPanel.module.css'
 
 interface Props {
@@ -62,37 +65,53 @@ function Planned({ day, children }: { day: PlannedDay; children: ReactNode }) {
 }
 
 function Today({ day, onChosen }: { day: PlannedDay; onChosen: () => void }) {
-  const { catalog, logFor, workouts } = useApp()
+  const { workouts, settings, workout, logFor } = useApp()
   const { possible } = useDoToday(onChosen)
   const { sets, setsDone, exercises, exercisesDone } = useStats(day)
-  const next = continueWith(day, logFor(day.date))
+  const restDay = !workout(settings.week[weekdayIndex(day.date)] ?? undefined)?.items.length
 
   return (
     <>
-      {!next ? <Finished day={day} />
-        : !setsDone ? <Planned day={day}><Link className={`primary ${css.big}`} to={`/lift/${day.date}/${next.exerciseId}`}>Start workout</Link></Planned>
+      {day.done ? <Finished day={day} />
+        : !setsDone ? <Planned day={day}><Link className={`primary ${css.big}`} to={`/workout/${day.date}`}>Start workout</Link></Planned>
         : (
           <>
             <div className={css.progress}>
               <p><b>{setsDone} of {sets} sets done</b><span className="muted">{aboutTime(sets - setsDone, exercises - exercisesDone)} left</span></p>
               <div className="meter" aria-hidden="true"><i style={{ width: `${(setsDone / sets) * 100}%` }} /></div>
             </div>
-            <Link className={`primary ${css.big}`} to={`/lift/${day.date}/${next.exerciseId}`}>Continue: {catalog.get(next.exerciseId)?.name ?? 'Unknown exercise'}</Link>
+            <Link className={`primary ${css.big}`} to={`/workout/${day.date}`}>Continue workout</Link>
+            <Records day={day} />
           </>
         )}
-      {workouts.some(possible) && (
-        <More key={day.workoutId} title={!next ? 'Do more today' : setsDone ? 'Add another workout to today' : 'Do another workout today'}>
+      {(!setsDone || workouts.some(possible)) && (
+        <More key={day.workoutId} title={day.done ? 'Do more today' : setsDone ? 'Add another workout to today' : 'Do another workout today'}>
           <p className="muted">
             {setsDone ? 'The exercises are added to today, and the sets you finished stay.' : `This replaces ${day.name}, only for today.`} Your weekly plan does not change.
           </p>
           <OtherWorkout onChosen={onChosen} />
         </More>
       )}
+      {restDay && logFor(day.date) && !setsDone && <RemoveLog date={day.date} label="Rest today instead" onRemoved={onChosen} />}
     </>
   )
 }
 
+/** Takes a workout without finished sets off its day. */
+function RemoveLog({ date, label, onRemoved }: { date: DateKey; label: string; onRemoved?: () => void }) {
+  const { uid, backend } = useApp()
+  const { run, busy, error } = useAction()
+  const remove = async () => { if (await run(() => backend.deleteLog(uid, date))) onRemoved?.() }
+  return (
+    <div>
+      <button className="link" disabled={busy} onClick={() => void remove()}>{label}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
 function Totals({ day }: { day: PlannedDay }) {
+  const { minutes } = sessionSummary(useApp(), day.date)
   const { sets, setsDone, lifted, exercises, exercisesDone } = useStats(day)
   const of = (done: number, all: number) => (done === all ? String(all) : `${done} of ${all}`)
   return (
@@ -100,46 +119,81 @@ function Totals({ day }: { day: PlannedDay }) {
       <li><b className="num">{of(setsDone, sets)}</b> {sets === 1 ? 'set' : 'sets'} done</li>
       <li><b className="num">{of(exercisesDone, exercises)}</b> {exercises === 1 ? 'exercise' : 'exercises'}</li>
       {lifted > 0 && <li><b className="num">{kg(lifted)}</b> kg lifted</li>}
+      {minutes !== undefined && <li><b className="num">{duration(minutes)}</b> training</li>}
     </ul>
   )
 }
 
+function Records({ day }: { day: PlannedDay }) {
+  const app = useApp()
+  const { records } = sessionSummary(app, day.date)
+  if (!records.length) return null
+  return (
+    <div>
+      <h3>{records.length === 1 ? 'New record' : 'New records'}</h3>
+      <ul className={css.ups}>
+        {records.map(({ exerciseId, kinds }) => (
+          <li key={exerciseId}>
+            <span>{app.catalog.get(exerciseId)?.name ?? 'Unknown exercise'}<span className="muted small">{recordLabel(kinds, app.catalog.get(exerciseId)?.unit)}</span></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const ChangeWorkout = ({ date }: { date: DateKey }) => <Link className={`secondary ${css.change}`} to={`/workout/${date}`}>Change this workout</Link>
+
 function Finished({ day }: { day: PlannedDay }) {
   const { plan, catalog, today, logs } = useApp()
   const { current, countedOn } = streakOf(logs, today)
-  const ups = goingUp(plan, day)
-  const again = day.exercises.some((e) => plan.upcoming(e.exerciseId).some((p) => p.date > day.date))
+  const { up: ups, down, any: again } = nextChanges(plan, day)
+  const name = (id: string) => catalog.get(id)?.name ?? 'Unknown exercise'
   return (
     <>
       <p className={`accent ${css.done}`}><Icon name="check" />Workout finished</p>
       <Totals day={day} />
       <p><b>{streakLabel(current)}</b><span className={`muted ${css.streak}`}>{countedOn === today ? 'This workout made the week count.' : 'This week already counted.'}</span></p>
-      {ups.length > 0 ? (
+      <Records day={day} />
+      {ups.length > 0 && (
         <div>
           <h3>Going up next time</h3>
           <ul className={css.ups}>
             {ups.map((u) => (
               <li key={u.exerciseId}>
-                <span>{catalog.get(u.exerciseId)?.name ?? 'Unknown exercise'}<span className="muted small">{relativeDate(u.date, today)}</span></span>
+                <span>{name(u.exerciseId)}<span className="muted small">{relativeDate(u.date, today)}</span></span>
                 <b className="num">{weightLabel(u.weight)}</b>
                 <span className="accent num">+{kg(u.increase)}</span>
               </li>
             ))}
           </ul>
         </div>
-      ) : again && <p className="muted">Your weights stay the same next time.</p>}
+      )}
+      {down.length > 0 && <p className="muted">A little lighter next time: {down.map((d) => `${name(d.exerciseId)}, ${weightLabel(d.weight)}`).join('. ')}.</p>}
+      {again && !ups.length && !down.length && <p className="muted">Your weights stay the same next time.</p>}
+      <ChangeWorkout date={day.date} />
       <NextWorkout from={day.date} />
     </>
   )
 }
 
 function Past({ day }: { day: PlannedDay }) {
-  const { setsDone } = useStats(day)
-  if (!setsDone) return <p className="muted">No sets were ticked off on this day.</p>
+  const log = useApp().logFor(day.date)
+  if (!isStarted(log)) {
+    return (
+      <>
+        <p className="muted">No sets were ticked off on this day.</p>
+        <Link className={`primary ${css.big}`} to={`/workout/${day.date}`}>Tick off your sets</Link>
+        <RemoveLog date={day.date} label={`Remove ${day.name} from this day`} />
+      </>
+    )
+  }
   return (
     <>
       <p className={`${day.done ? 'accent' : 'muted'} ${css.done}`}>{day.done && <Icon name="check" />}{day.done ? 'Workout finished' : 'Partly finished'}</p>
       <Totals day={day} />
+      <Records day={day} />
+      <ChangeWorkout date={day.date} />
     </>
   )
 }
@@ -176,15 +230,24 @@ function Future({ day, onChosen }: { day: PlannedDay; onChosen: () => void }) {
 
 function NoWorkout({ date, planned, onChosen }: { date: DateKey; planned: boolean; onChosen: () => void }) {
   const { plan, today, workouts } = useApp()
-  if (date < today) return <p className="muted">There is no workout on this day.</p>
+  if (date < today) {
+    if (daysBetween(date, today) > LOG_BACK_DAYS) return <p className="muted">There is no workout on this day.</p>
+    return (
+      <div>
+        <h3>Log a workout you did</h3>
+        {workouts.length > 0 && <p className="muted">Choose what you did, then tick off your sets.</p>}
+        <LogPast date={date} />
+      </div>
+    )
+  }
   return (
     <>
-      {!planned && <p className="muted">Choose your training days in Plan your week below.</p>}
+      {!planned && workouts.length > 0 && <p className="muted">Choose your training days in Plan your week below.</p>}
       <NextWorkout from={date} />
-      {date === today && workouts.some((w) => w.items.length) && (
+      {date === today && (
         <div>
           <h3>{planned ? 'Train anyway' : 'Train today'}</h3>
-          <p className="muted">Choose a workout, only for today.</p>
+          {workouts.length > 0 && <p className="muted">Choose a workout, only for today.</p>}
           <OtherWorkout first={plan.nextDay()?.workoutId} onChosen={onChosen} />
         </div>
       )}

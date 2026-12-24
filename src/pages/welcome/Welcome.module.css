@@ -8,6 +8,8 @@
 .how li { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 20px }
 .how h2 { font-size: 20px }
 .how li > b { font-size: 34px; line-height: 1.1; white-space: nowrap }
+.how .mark { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: var(--accent); color: var(--on) }
+.how .mark svg { width: 28px; height: 28px }
 .how small { font-size: 17px; font-weight: 600; color: var(--muted); letter-spacing: 0 }
 .how .up { color: var(--accent) }
 

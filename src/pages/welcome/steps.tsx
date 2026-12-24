@@ -22,7 +22,8 @@ export function HowStep() {
       <ol className={`card ${css.how}`}>
         <li><Picture id="bench-press" /><div><h2>You pick exercises</h2><p className="muted">Or take a ready-made workout. The guide picks one for you.</p></div></li>
         <li><b className="num">40 <small>kg</small></b><div><h2>It tells you the weight</h2><p className="muted">Every workout shows how much to lift, for each exercise.</p></div></li>
-        <li><b className={`num ${css.up}`}>42.5 <small>kg</small></b><div><h2>The weight goes up</h2><p className="muted">After three full workouts in a row, with every set and rep done.</p></div></li>
+        <li><span className={css.mark}><Icon name="check" /></span><div><h2>You tick off your sets</h2><p className="muted">The whole workout is on one screen, with a rest timer after each set.</p></div></li>
+        <li><b className={`num ${css.up}`}>42.5 <small>kg</small></b><div><h2>The weight goes up</h2><p className="muted">After three workouts in a row with every set and rep done.</p></div></li>
       </ol>
     </>
   )

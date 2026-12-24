@@ -20,7 +20,10 @@
 .ups li { display: grid; grid-template-columns: minmax(0, 1fr) auto 48px; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line) }
 .ups li > span > span { display: block }
 .ups b { font-size: 22px }
-.ups li > :last-child { text-align: right }
+.ups li > :last-child:not(:first-child) { text-align: right }
+.ups li > :only-child { grid-column: 1 / -1 }
+
+.change { justify-self: start }
 
 .next { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 14px; background: var(--soft); text-decoration: none }
 .next:hover b { text-decoration: underline }
@@ -31,6 +34,7 @@
   .planned { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 16px }
   .planned .pictures { grid-column: auto; grid-row: auto }
   .actions > button { width: 100% }
-  .totals { display: grid; grid-template-columns: repeat(3, auto); gap: 12px }
+  .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+  .change { justify-self: stretch }
   .totals b { font-size: 22px }
 }

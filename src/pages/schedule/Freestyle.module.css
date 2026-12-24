@@ -1,0 +1,18 @@
+.start { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px }
+
+/* One height, so the dialog does not jump while the list gets shorter. */
+.dialog { width: min(480px, calc(100vw - 24px)); height: calc(100dvh - 24px); max-height: 720px; margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 20px }
+.dialog::backdrop { background: rgb(0 0 0 / .6) }
+.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 20px 20px }
+.top { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 0 12px; background: var(--card); border-bottom: 1px solid var(--line) }
+.quiet { position: absolute }
+.list { list-style: none; padding: 0 }
+.list li + li { border-top: 1px solid var(--line) }
+.list button { width: 100%; min-height: 64px; display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 14px; padding: 8px 0; border: 0; background: none; text-align: left }
+.list button:hover b { text-decoration: underline }
+.list button:disabled { opacity: .5; cursor: default }
+.list button > span > * { display: block }
+
+@media (max-width: 640px) {
+  .start > button { width: 100% }
+}

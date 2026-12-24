@@ -14,6 +14,13 @@ export function HowTo({ exercise }: { exercise: Exercise }) {
     setFailed(false)
     loadDetails(exercise.id).then((d) => setDetails(d ?? null), () => setFailed(true))
   }
+  if (exercise.own) {
+    return (
+      <More title="How to do it">
+        <p className="muted">You made this exercise yourself, so there are no pictures or instructions. Write down what you want to remember in its note.</p>
+      </More>
+    )
+  }
   return (
     <More title="How to do it" onOpen={load}>
       <div className={css.poses}>
