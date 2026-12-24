@@ -6,6 +6,7 @@ import { Footer } from '../../components/Shell'
 import { useApp, useBoot } from '../../data/app'
 import { plural, setsLabel } from '../../lib/format'
 import type { SharedWorkout } from '../../types'
+import { countSupersets } from '../build/order'
 import { musclesLabel } from '../workouts/templates'
 import { forgetShared, isUpToDate, rememberShared, startFromShared } from './share'
 import css from './Shared.module.css'
@@ -111,12 +112,13 @@ function Page({ id, catalog: known, home, homeName, children }: {
   const { by, name, items } = shared
   const missing = items.filter((i) => !catalog.has(i.exerciseId)).length
   const muscles = musclesLabel(items, catalog)
+  const pairs = countSupersets(items)
   return (
     <>
       <div className="head">
         <p><b>{by}</b> shared this workout</p>
         <h1>{name}</h1>
-        <p className="muted">{plural(items.length, 'exercise')}{muscles && `. ${muscles}`}</p>
+        <p className="muted">{plural(items.length, 'exercise')}{pairs > 0 && `, ${plural(pairs, 'superset')}`}{muscles && `. ${muscles}`}</p>
       </div>
       <div className={`two ${css.columns}`}>
         <section className={`card ${css.action}`}>{children(shared, catalog)}</section>
@@ -132,6 +134,7 @@ function Page({ id, catalog: known, home, homeName, children }: {
                     <b>{exercise?.name ?? 'Unknown exercise'}</b>
                     {exercise && <span className="muted small">{exercise.muscle}</span>}
                     <span className="num">{setsLabel(i.sets, i.reps, exercise?.unit)}</span>
+                    {i.withNext && <span className="small muted">Superset with the next</span>}
                   </span>
                 </li>
               )

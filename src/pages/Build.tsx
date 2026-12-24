@@ -4,12 +4,20 @@ import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { WEEKDAYS } from '../lib/dates'
 import { plural } from '../lib/format'
+import { MAX_ITEMS } from '../lib/logEdit'
 import type { Exercise, Workout } from '../types'
 import css from './Build.module.css'
 import { ChosenExercise } from './build/ChosenExercise'
 import { fillDraft, newDraft, parseWeight, readDraft, storeDraft, type Draft } from './build/draft'
+import { keepItems } from '../lib/logEdit'
+import { countSupersets, moveItem, toggleSuperset } from './build/order'
 import { Picker } from './build/Picker'
 import { readStart, TEMPLATES, type Template } from './workouts/templates'
+
+/** Reps or seconds to begin with. */
+const usualReps = (e: Exercise) => (e.unit === 'seconds' ? 30 : 8)
+const addTo = (d: Draft, e: Exercise): Draft => (d.items.some((i) => i.exerciseId === e.id) ? d : { ...d, items: [...d.items, { exerciseId: e.id, sets: 3, reps: usualReps(e) }] })
+const removeFrom = (d: Draft, id: string): Draft => ({ ...d, items: keepItems(d.items, (i) => i.exerciseId !== id) })
 
 export default function Build() {
   const { workoutId } = useParams()
@@ -58,12 +66,9 @@ function Editor({ workout }: { workout: Workout | undefined }) {
   useEffect(() => { if (draft !== initial) storeDraft(storageKey, draft) }, [draft, initial, storageKey])
 
   const change = useCallback((fn: (draft: Draft) => Draft) => { setDraft(fn); setError(null) }, [setError])
-  const toggle = useCallback((e: Exercise) => change((d) => ({
-    ...d,
-    items: d.items.some((i) => i.exerciseId === e.id)
-      ? d.items.filter((i) => i.exerciseId !== e.id)
-      : [...d.items, { exerciseId: e.id, sets: 3, reps: e.unit === 'seconds' ? 30 : 8 }],
-  })), [change])
+  const toggle = useCallback((e: Exercise) => change((d) => (d.items.some((i) => i.exerciseId === e.id) ? removeFrom(d, e.id) : addTo(d, e))), [change])
+  const add = useCallback((e: Exercise) => change((d) => addTo(d, e)), [change])
+  const resetReps = useCallback((e: Exercise) => change((d) => ({ ...d, items: d.items.map((i) => (i.exerciseId === e.id ? { ...i, reps: usualReps(e) } : i)) })), [change])
 
   // On a computer the panel scrolls by itself. Show the exercise that was just added at its end.
   const count = draft.items.length
@@ -78,11 +83,7 @@ function Editor({ workout }: { workout: Workout | undefined }) {
   const asksWeight = (exerciseId: string) => !!catalog.get(exerciseId)?.weighted && lastWeight(exerciseId) === undefined
 
   const toggleDay = (day: number) => change((d) => ({ ...d, days: d.days.includes(day) ? d.days.filter((x) => x !== day) : [...d.days, day].sort() }))
-  const move = (index: number, by: -1 | 1) => change((d) => {
-    const items = [...d.items]
-    items.splice(index + by, 0, ...items.splice(index, 1))
-    return { ...d, items }
-  })
+  const move = (index: number, by: -1 | 1) => change((d) => ({ ...d, items: moveItem(d.items, index, by) }))
 
   const fill = (template: Template) => {
     setFilled({ from: template.name, before: draft })
@@ -104,6 +105,7 @@ function Editor({ workout }: { workout: Workout | undefined }) {
     const name = draft.name.trim()
     if (!name) return setError('Give the workout a name.')
     if (!count) return setError('Add at least one exercise.')
+    if (count > MAX_ITEMS) return setError(`A workout can have at most ${MAX_ITEMS} exercises.`)
     const startWeights = { ...settings.startWeights }
     for (const { exerciseId } of draft.items.filter((i) => asksWeight(i.exerciseId))) {
       const weight = parseWeight(startWeight(exerciseId))
@@ -124,7 +126,7 @@ function Editor({ workout }: { workout: Workout | undefined }) {
   const panelFirst = initial.items.length > 0 || !!filled
   const pictures = (
     <div key="picker" className={css.picker} ref={picker}>
-      <Picker exercises={app.exercises} items={draft.items} onToggle={toggle} />
+      <Picker exercises={app.exercises} items={draft.items} onToggle={toggle} onAdd={add} onUnitChange={resetReps} />
       {count > 0 && (
         <div className={css.bar}>
           <b className="grow">{plural(count, 'exercise')}</b>
@@ -153,15 +155,19 @@ function Editor({ workout }: { workout: Workout | undefined }) {
         {count ? (
           <div>
             {draft.items.some((i) => asksWeight(i.exerciseId)) && <p className={`muted small ${css.hint}`}>Start weight is what you lift the first time. You can leave it empty.</p>}
+            {countSupersets(draft.items) > 0 && <p className={`muted small ${css.hint}`}>In a superset you take turns: one set of each, and rest after that.</p>}
             <ul className={css.list}>
               {draft.items.map((item, index) => (
                 <ChosenExercise
-                  key={item.exerciseId} item={item} exercise={catalog.get(item.exerciseId)} isFirst={index === 0} isLast={index === count - 1}
+                  key={item.exerciseId} item={item} exercise={catalog.get(item.exerciseId)}
+                  next={index < count - 1 ? catalog.get(draft.items[index + 1]!.exerciseId)?.name ?? 'Unknown exercise' : undefined} joined={!!draft.items[index - 1]?.withNext}
+                  isFirst={index === 0} isLast={index === count - 1}
                   lastWeight={lastWeight(item.exerciseId)} startWeight={startWeight(item.exerciseId)}
                   onChange={(next) => change((d) => ({ ...d, items: d.items.map((x) => (x.exerciseId === next.exerciseId ? next : x)) }))}
                   onStartWeight={(text) => change((d) => ({ ...d, weights: { ...d.weights, [item.exerciseId]: text } }))}
                   onMove={(by) => move(index, by)}
-                  onRemove={() => change((d) => ({ ...d, items: d.items.filter((x) => x.exerciseId !== item.exerciseId) }))}
+                  onRemove={() => change((d) => removeFrom(d, item.exerciseId))}
+                  onSuperset={() => change((d) => ({ ...d, items: toggleSuperset(d.items, index) }))}
                 />
               ))}
             </ul>

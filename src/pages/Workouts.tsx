@@ -5,6 +5,7 @@ import { Picture } from '../components/Picture'
 import { useApp } from '../data/app'
 import { WEEKDAYS, relativeDate } from '../lib/dates'
 import { plural } from '../lib/format'
+import { countSupersets } from './build/order'
 import type { Workout } from '../types'
 import { ReadyMade } from './workouts/ReadyMade'
 import { ShareDialog } from './workouts/ShareDialog'
@@ -18,15 +19,26 @@ export default function Workouts() {
       <>
         <div className="head">
           <h1>Your workouts</h1>
-          <p className="muted">Start from a ready-made workout and change what you like. Your schedule then shows how much to lift each time.</p>
+          <p className="muted">Nothing here yet. Whatever you choose, your schedule then shows how much to lift each time.</p>
         </div>
-        <ReadyMade />
+        <section className={`card ${css.own}`}>
+          <div className="grow">
+            <h2>Follow a program</h2>
+            <p className="muted">A whole week of workouts for the gym or at home, for 2 to 6 days. Choose your days and start.</p>
+          </div>
+          <Link className="primary" to="/programs">See the programs</Link>
+        </section>
+        <section className={css.ready}>
+          <h2>Or start with one workout</h2>
+          <p className="muted">Take a ready-made one and change what you like.</p>
+          <ReadyMade />
+        </section>
         <section className={`card ${css.own}`}>
           <div className="grow">
             <h2>Or build your own</h2>
             <p className="muted">Choose every exercise yourself, by its picture.</p>
           </div>
-          <Link className="primary" to="/build">Build a workout</Link>
+          <Link className="secondary" to="/build">Build a workout</Link>
         </section>
       </>
     )
@@ -40,7 +52,7 @@ export default function Workouts() {
       <section className={css.cards}>{workouts.map((w) => <WorkoutCard key={w.id} workout={w} />)}</section>
       <section className={css.ready}>
         <h2>Ready-made workouts</h2>
-        <p className="muted">Use one as a start for your next workout.</p>
+        <p className="muted">Use one as a start for your next workout. For a whole week at once, <Link className={css.programs} to="/programs">see the programs</Link>.</p>
         <ReadyMade />
       </section>
     </>
@@ -56,6 +68,7 @@ function WorkoutCard({ workout }: { workout: Workout }) {
   const next = plan.nextDay(id)
   const days = WEEKDAYS.filter((_, i) => settings.week[i] === id)
   const known = items.filter((i) => catalog.has(i.exerciseId)).map((i) => i.exerciseId)
+  const pairs = countSupersets(items)
   const [first, second] = known
   // "and 1 more" takes as much room as the exercise itself, so that one is simply shown.
   const shown = items.length > SHOWN + 1 ? items.slice(0, SHOWN) : items
@@ -69,7 +82,7 @@ function WorkoutCard({ workout }: { workout: Workout }) {
       </div>
       <div>
         <h2>{name}</h2>
-        <p className="muted">{musclesLabel(items, catalog) || plural(items.length, 'exercise')}</p>
+        <p className="muted">{musclesLabel(items, catalog) || plural(items.length, 'exercise')}{pairs > 0 && `. ${plural(pairs, 'superset')}`}</p>
       </div>
       <ul className={css.exercises}>
         {shown.map((i) => <li key={i.exerciseId}>{catalog.get(i.exerciseId)?.name ?? 'Unknown exercise'}</li>)}

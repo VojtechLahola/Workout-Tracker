@@ -5,12 +5,13 @@ import { useAction } from '../../components/useAction'
 import { useApp } from '../../data/app'
 import { UserError } from '../../data/backend'
 import type { SharedWorkout, Workout } from '../../types'
-import { isUpToDate, shareUrl } from '../shared/share'
+import { isOwn } from '../build/ownExercise'
+import { isUpToDate, shareable, shareUrl } from '../shared/share'
 import css from './ShareDialog.module.css'
 
 /** Makes, shows and removes the link of a workout. */
 export function ShareDialog({ workout, onClose }: { workout: Workout; onClose: () => void }) {
-  const { uid, profile, backend } = useApp()
+  const { uid, profile, backend, catalog } = useApp()
   const { run, busy, error } = useAction()
   /** Undefined until we know, null when it is not shared. */
   const [shared, setShared] = useState<SharedWorkout | null>()
@@ -35,7 +36,7 @@ export function ShareDialog({ workout, onClose }: { workout: Workout; onClose: (
 
   const act = (action: () => Promise<void>) => { setMessage(''); void run(action) }
   const share = (done: string) => act(async () => {
-    setShared(await backend.shareWorkout(profile, workout))
+    setShared(await backend.shareWorkout(profile, shareable(workout)))
     setMessage(done)
     heading.current?.focus()
   })
@@ -66,7 +67,8 @@ export function ShareDialog({ workout, onClose }: { workout: Workout; onClose: (
     }
   }
 
-  const empty = !workout.items.length
+  const own = workout.items.filter((i) => isOwn(i.exerciseId)).map((i) => catalog.get(i.exerciseId)?.name ?? 'an exercise of your own')
+  const empty = own.length === workout.items.length
   const outdated = !!shared && !empty && !isUpToDate(shared, workout)
   return (
     <dialog ref={dialog} className={css.dialog} aria-labelledby={titleId} onClose={onClose} onClick={(e) => { if (e.target === dialog.current) dialog.current.close() }}>
@@ -82,12 +84,13 @@ export function ShareDialog({ workout, onClose }: { workout: Workout; onClose: (
 
         {shared === null && (empty ? (
           <>
-            <p>This workout has no exercises yet. Add at least one before you share it.</p>
+            <p>{own.length ? "This workout only has exercises you made yourself. Others can't open those, so there is nothing to share. Add at least one from the list first." : 'This workout has no exercises yet. Add at least one before you share it.'}</p>
             <Link className="primary" to={`/build/${workout.id}`}>Add exercises</Link>
           </>
         ) : (
           <>
             <p>Make a link, and anyone who has it can copy this workout.</p>
+            {own.length > 0 && <LeftOut names={own} />}
             <About name={profile.name} />
             <button className="primary" disabled={busy} onClick={() => share('Your link is ready.')}>Make a link</button>
           </>
@@ -95,9 +98,12 @@ export function ShareDialog({ workout, onClose }: { workout: Workout; onClose: (
 
         {shared && (
           <>
-            {outdated
+            {!empty && (outdated
               ? <p>You changed this workout after you shared it. <b>Others still see the older version.</b></p>
-              : <p>This workout is shared. Anyone who has the link can copy it.</p>}
+              : <p>This workout is shared. Anyone who has the link can copy it.</p>)}
+            {empty
+              ? <p>{own.length ? "This workout now only has exercises you made yourself. Others can't open those" : 'This workout has no exercises now'}, so the link can't be updated. <b>Others still see the older version.</b></p>
+              : own.length > 0 && <LeftOut names={own} />}
             <p ref={link} className={css.link}>{url}</p>
             {outdated && <button className="primary" disabled={busy} onClick={() => share('Updated. The same link now shows your changes.')}>Update the shared workout</button>}
             <div className={css.buttons}>
@@ -134,6 +140,11 @@ export function ShareDialog({ workout, onClose }: { workout: Workout; onClose: (
     </dialog>
   )
 }
+
+const list = new Intl.ListFormat('en-GB')
+const LeftOut = ({ names }: { names: string[] }) => (
+  <p><b>{list.format(names)}</b> {names.length === 1 ? 'is' : 'are'} not in the shared copy, because others can't open exercises you made yourself.</p>
+)
 
 const About = ({ name }: { name: string }) => (
   <ul className={`muted ${css.about}`}>

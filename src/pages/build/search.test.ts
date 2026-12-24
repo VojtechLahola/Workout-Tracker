@@ -16,6 +16,11 @@ describe('exercise search', () => {
     expect(matches(bench, 'bench barbell')).toBe(false)
     expect(matches(pushUp, 'pull up')).toBe(false)
   })
+  it('does not search the random id of an own exercise', () => {
+    const own: Exercise = { ...exercise('Sled drag', 'other'), id: 'own-beef-12', own: true }
+    expect(matches(own, 'beef')).toBe(false)
+    expect(matches(own, 'sled')).toBe(true)
+  })
   it('puts matching names before matching equipment', () => {
     const legRaise = exercise('Hanging leg raise', 'pull up bar')
     expect(searchExercises([legRaise, bench, pullUp], 'pull up')).toEqual([pullUp, legRaise])

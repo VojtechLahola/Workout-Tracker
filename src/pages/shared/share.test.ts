@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Exercise, SharedWorkout, Workout } from '../../types'
-import { forgetShared, isUpToDate, rememberedShared, rememberShared, shareUrl, startFromShared } from './share'
+import { forgetShared, isUpToDate, rememberedShared, rememberShared, shareable, shareUrl, startFromShared } from './share'
 
 const workout: Workout = { id: 'w', name: 'Push day', createdAt: 1, items: [{ exerciseId: 'bench-press', sets: 3, reps: 8 }, { exerciseId: 'gone', sets: 3, reps: 8 }] }
 const shared: SharedWorkout = { id: 's', workoutId: 'w', owner: 'u', by: 'Alex', name: 'Push day', items: workout.items, createdAt: 2 }
@@ -20,6 +20,33 @@ describe('isUpToDate', () => {
     expect(isUpToDate(shared, { ...workout, items: [{ ...a, sets: 4 }, b] })).toBe(false)
     expect(isUpToDate(shared, { ...workout, items: [b, a] })).toBe(false)
     expect(isUpToDate(shared, { ...workout, items: [a] })).toBe(false)
+  })
+})
+
+describe('own exercises and supersets', () => {
+  const item = (exerciseId: string, withNext?: true) => ({ exerciseId, sets: 3, reps: 8, ...(withNext && { withNext }) })
+  const mixed: Workout = { ...workout, items: [item('bench-press', true), item('own-1'), item('squat')] }
+  const copy = { ...shared, items: shareable(mixed).items }
+
+  it('leaves own exercises out, and never joins what was not a superset', () => {
+    expect(copy.items).toEqual([item('bench-press'), item('squat')])
+    expect(shareable({ ...mixed, items: [item('own-1')] }).items).toEqual([])
+  })
+  it('is up to date without the own exercises, also when they change', () => {
+    expect(isUpToDate(copy, mixed)).toBe(true)
+    expect(isUpToDate(copy, { ...mixed, items: [...mixed.items, item('own-2')] })).toBe(true)
+    expect(isUpToDate(copy, { ...mixed, items: [item('bench-press'), item('own-1')] })).toBe(false)
+  })
+  it('sees a superset that was made or undone', () => {
+    const joined = [item('bench-press', true), item('squat')]
+    expect(isUpToDate(copy, { ...mixed, items: joined })).toBe(false)
+    expect(isUpToDate({ ...copy, items: joined }, { ...mixed, items: joined })).toBe(true)
+  })
+  it('keeps supersets in a copy, except with an exercise that is unknown', () => {
+    const catalog = new Map([['bench-press', {} as Exercise], ['squat', {} as Exercise]])
+    const start = (items: Workout['items']) => startFromShared({ ...shared, items }, catalog).items
+    expect(start([item('bench-press', true), item('squat')])).toEqual([item('bench-press', true), item('squat')])
+    expect(start([item('bench-press', true), item('gone'), item('squat')])).toEqual([item('bench-press'), item('squat')])
   })
 })
 

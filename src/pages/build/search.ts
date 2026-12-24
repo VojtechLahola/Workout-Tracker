@@ -21,7 +21,8 @@ const cache = new WeakMap<Exercise, { name: Index; all: Index }>()
 const indexesOf = (e: Exercise) => {
   let found = cache.get(e)
   if (!found) {
-    const name = `${e.name} ${e.id}`
+    // The id has other common words for the exercise, but the id of an own exercise is random.
+    const name = e.own ? e.name : `${e.name} ${e.id}`
     found = { name: indexOf(name), all: indexOf(`${name} ${e.equipment} ${e.muscle} ${e.equipment === 'bodyweight' ? 'body weight' : ''}`) }
     cache.set(e, found)
   }

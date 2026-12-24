@@ -5,10 +5,14 @@ import type { Exercise, WorkoutItem } from '../../types'
 import css from '../Build.module.css'
 
 /** One exercise in the panel: sets, reps, the weight to begin with and its place in the order. */
-export function ChosenExercise({ item, exercise, isFirst, isLast, lastWeight, startWeight, onChange, onStartWeight, onMove, onRemove }: {
+export function ChosenExercise({ item, exercise, next, joined, isFirst, isLast, lastWeight, startWeight, onChange, onStartWeight, onMove, onRemove, onSuperset }: {
   item: WorkoutItem
   /** Undefined when the catalog no longer has it. */
   exercise: Exercise | undefined
+  /** Name of the exercise that follows. Undefined for the last one. */
+  next: string | undefined
+  /** In a superset with the exercise before it. */
+  joined: boolean
   isFirst: boolean
   isLast: boolean
   /** Weight of the last finished lift. The plan goes on from there, so no start weight is asked. */
@@ -18,11 +22,13 @@ export function ChosenExercise({ item, exercise, isFirst, isLast, lastWeight, st
   onStartWeight: (text: string) => void
   onMove: (by: -1 | 1) => void
   onRemove: () => void
+  /** Turns the superset with the next exercise on or off. */
+  onSuperset: () => void
 }) {
   const name = exercise?.name ?? 'Unknown exercise'
   const hold = exercise?.unit === 'seconds'
   return (
-    <li className={css.chosen}>
+    <li className={`${css.chosen} ${joined || item.withNext ? css.joined : ''} ${joined ? css.follows : ''}`}>
       <div className={css.chosenHead}>
         {exercise ? <Picture id={exercise.id} /> : <span className="picture" />}
         <b className="grow">{name}</b>
@@ -46,6 +52,11 @@ export function ChosenExercise({ item, exercise, isFirst, isLast, lastWeight, st
         <button className={css.quiet} aria-label={`Move ${name} up`} disabled={isFirst} onClick={() => onMove(-1)}><Icon name="up" /></button>
         <button className={css.quiet} aria-label={`Move ${name} down`} disabled={isLast} onClick={() => onMove(1)}><Icon name="down" /></button>
       </div>
+      {next && (
+        <button className={css.superset} aria-pressed={!!item.withNext} aria-label={`Do as superset with the next: ${name} and ${next}`} onClick={onSuperset}>
+          <Icon name={item.withNext ? 'check' : 'plus'} />Do as superset with the next
+        </button>
+      )}
     </li>
   )
 }

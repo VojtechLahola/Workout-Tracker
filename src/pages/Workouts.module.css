@@ -1,6 +1,7 @@
 .own { display: flex; flex-wrap: wrap; align-items: center; gap: 16px }
-.own > .grow { flex-basis: 260px }
+.own > :first-child { flex-basis: 260px }
 .ready { display: grid; gap: 4px; margin-top: 12px }
+.programs { color: var(--accent); font-weight: 600 }
 .ready > ul { margin-top: 12px }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px }
