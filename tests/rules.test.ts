@@ -390,3 +390,30 @@ describe('profile pictures', () => {
     await assertFails(updateDoc(ann('dan'), { photo: photo(8) }))
   })
 })
+
+describe('own exercises', () => {
+  const own = (over = {}) => ({ id: 'own-1', name: 'Sled push', muscle: 'Legs', equipment: 'machine', weighted: true, unit: 'reps', step: 5, createdAt: 1, hidden: false, ...over })
+  const at = (uid: string) => doc(as(uid), 'users', 'ann', 'exercises', 'own-1')
+
+  it('belong to their owner', async () => {
+    await assertSucceeds(setDoc(at('ann'), own()))
+    await assertSucceeds(getDoc(at('ann')))
+    await assertFails(getDoc(at('cat')))
+    await assertFails(setDoc(at('cat'), own()))
+    await assertSucceeds(deleteDoc(at('ann')))
+  })
+  it('have checked values', async () => {
+    for (const bad of [{ id: 'squat' }, { name: '' }, { name: 'x'.repeat(61) }, { muscle: 'Nose' }, { unit: 'km' }, { step: 0 }, { hidden: 'no' }, { extra: 1 }]) {
+      await assertFails(setDoc(at('ann'), own(bad)))
+    }
+  })
+})
+
+it('settings and logs accept the newer fields, with checked types', async () => {
+  const db = as('ann')
+  const save = (data: object) => setDoc(doc(db, 'users/ann'), data)
+  await assertSucceeds(save({ theme: 'forest', notes: { squat: 'Seat at 4' }, rests: { squat: 180 }, steps: { squat: 2.5 }, goals: { squat: 140 } }))
+  await assertFails(save({ notes: 'text' }))
+  await assertSucceeds(setDoc(doc(db, 'users/ann/logs/2026-12-02'), { ...log('2026-12-02'), startedAt: 1, endedAt: 2 }))
+  await assertFails(setDoc(doc(db, 'users/ann/logs/2026-12-02'), { ...log('2026-12-02'), startedAt: 'now' }))
+})

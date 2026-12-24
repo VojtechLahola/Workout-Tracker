@@ -75,11 +75,12 @@ service cloud.firestore {
 
     // Private settings.
     match /users/{uid} {
+      function smallMap(s, key) { return !(key in s) || (s[key] is map && s[key].size() <= 1000); }
       function validSettings(s) {
-        return s.keys().hasOnly(['theme', 'week', 'startWeights'])
+        return s.keys().hasOnly(['theme', 'week', 'startWeights', 'notes', 'rests', 'steps', 'goals'])
           && s.get('theme', 'midnight') in ['midnight', 'graphite', 'forest', 'light']
           && (!('week' in s) || (s.week is list && s.week.size() == 7))
-          && (!('startWeights' in s) || (s.startWeights is map && s.startWeights.size() <= 1000));
+          && smallMap(s, 'startWeights') && smallMap(s, 'notes') && smallMap(s, 'rests') && smallMap(s, 'steps') && smallMap(s, 'goals');
       }
       allow read, delete: if isMe(uid);
       allow create, update: if isActive() && isMe(uid) && validSettings(request.resource.data);
@@ -92,6 +93,19 @@ service cloud.firestore {
         }
         allow read, delete: if isMe(uid);
         allow create, update: if isActive() && isMe(uid) && validWorkout(request.resource.data);
+      }
+
+      // Exercises someone made for themselves. Hidden instead of deleted, so old workouts keep their names.
+      match /exercises/{id} {
+        function validExercise(e) {
+          return e.keys().hasOnly(['id', 'name', 'muscle', 'equipment', 'weighted', 'unit', 'step', 'createdAt', 'hidden'])
+            && e.id == id && id.matches('^own-[A-Za-z0-9-]{1,60}$') && text(e.name, 60)
+            && e.muscle in ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Full body'] && text(e.equipment, 40)
+            && e.weighted is bool && e.unit in ['reps', 'seconds'] && e.step is number && e.step > 0 && e.step <= 100
+            && e.createdAt is int && e.hidden is bool;
+        }
+        allow read, delete: if isMe(uid);
+        allow create, update: if isActive() && isMe(uid) && validExercise(request.resource.data);
       }
 
       // Body weight in kg and sizes in cm. Never open to friends.
@@ -108,7 +122,8 @@ service cloud.firestore {
 
       match /logs/{date} {
         function validLog(l) {
-          return l.keys().hasOnly(['date', 'workoutId', 'name', 'items', 'entries'])
+          return l.keys().hasOnly(['date', 'workoutId', 'name', 'items', 'entries', 'startedAt', 'endedAt'])
+            && l.get('startedAt', 0) is int && l.get('endedAt', 0) is int
             && l.date == date && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && text(l.workoutId, 64) && text(l.name, 60)
             && l.items is list && l.items.size() <= 40
