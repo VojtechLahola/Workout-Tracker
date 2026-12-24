@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import { AppProvider, BackendProvider, useApp, useBoot } from './data/app'
+import { KeepPictures } from './pwa/KeepPictures'
 import { applyTheme } from './lib/theme'
 import Admin from './pages/Admin'
 import Blocked from './pages/Blocked'
@@ -12,13 +13,16 @@ import Friends from './pages/Friends'
 import Lift from './pages/Lift'
 import Login from './pages/Login'
 import Profile from './pages/Profile'
+import Programs from './pages/programs/Programs'
 import Progress from './pages/progress/Progress'
 import ProgressExercise from './pages/progress/ProgressExercise'
+import Records from './pages/progress/Records'
 import ProgressWorkout, { ProgressOther } from './pages/progress/ProgressWorkout'
 import Schedule from './pages/Schedule'
 import { rememberedShared } from './pages/shared/share'
 import Shared from './pages/shared/Shared'
 import Welcome from './pages/welcome/Welcome'
+import Session from './pages/session/Session'
 import Workouts from './pages/Workouts'
 
 const Loading = () => <div className="centered"><p className="muted" role="status">Loading...</p></div>
@@ -60,13 +64,17 @@ function Site() {
     <AppProvider key={boot.session.uid} backend={boot.backend} session={boot.session} loading={<Loading />} failed={() => <Failed />}
       blocked={<Blocked />}>
       <Theme />
+      <KeepPictures />
       <Routes>
         <Route element={<Shell />}>
           <Route path="/schedule/:date?" element={<Schedule />} />
+          <Route path="/workout/:date" element={<Session />} />
           <Route path="/lift/:date/:exerciseId" element={<Lift />} />
           <Route path="/workouts" element={<Workouts />} />
+          <Route path="/programs/:id?" element={<Programs />} />
           <Route path="/build/:workoutId?" element={<Build />} />
           <Route path="/progress" element={<Progress />} />
+          <Route path="/progress/records" element={<Records />} />
           <Route path="/progress/other" element={<ProgressOther />} />
           <Route path="/progress/workout/:workoutId" element={<ProgressWorkout />} />
           <Route path="/progress/workout/:workoutId/:exerciseId" element={<ProgressExercise />} />

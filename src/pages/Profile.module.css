@@ -24,6 +24,9 @@
 .preview i:nth-child(2) { width: 60% }
 .preview i:nth-child(3) { width: 50%; height: 18px; border-radius: 5px; margin: 0 }
 
+.steps { padding-left: 22px; display: grid; gap: 6px }
+.steps li::marker { color: var(--muted); font-weight: 600 }
+
 /* The button is taller than the track it draws, so it is easy to hit. */
 .switch { position: relative; width: 56px; height: 44px; padding: 0; border: 0; background: none; flex: none }
 .switch::before { content: ''; position: absolute; inset: 6px 0; border-radius: 16px; background: var(--edge); transition: background .15s }

@@ -10,7 +10,8 @@ see how much to lift each time, and watch your progress.
 - **Body weight and measurements:** private, with graphs
 - **Sharing:** send a workout as a link, so someone else can copy it
 - **Friends:** add people by username, compare best lifts, and see who trained this week
-- **Profile:** your picture, four color themes and a switch for what friends can see
+- **Profile:** your picture, four color themes, a switch for what friends can see, and your data as files for Excel
+- **Works without a connection:** put it on your phone like an app, and log sets where there is no signal
 
 ## How the weight is calculated
 
@@ -32,6 +33,17 @@ npm run test:rules  # security rules and accounts, against the Firebase emulator
 npm run build       # finished site in dist/
 ```
 
+## Without a connection
+
+- Saved data: Firestore keeps a copy on the device, and sends changes when the connection is back.
+- The site itself: a service worker, [`src/pwa/sw.js`](src/pwa/sw.js), saves the pages, the exercise list and the
+  pictures of your own workouts, and the last 400 other pictures you looked at. `vite.config.ts` gives it the list of
+  files of each build. It leaves Firebase alone.
+- New versions: an open page shows "New version ready" and never reloads by itself. The files of the version before stay
+  until the next update, so a page that is still open keeps working.
+
+It only runs in a finished build, not with `npm run dev`. To try it, run `npm run build` and `npm run preview`.
+
 ## Admins
 
 Admins get a "Manage people" button on their profile, where they can find people, rename them, and block or unblock them.
@@ -51,6 +63,7 @@ React, TypeScript and Vite, with plain CSS. Firebase handles accounts (Authentic
 | `src/components` | Parts shared by pages, such as the chart |
 | `src/lib` | Weight calculation, dates, themes, the exercise catalog |
 | `src/data` | `backend.ts` describes everything that is saved. `firebase.ts` is the real version, `local.ts` keeps data in the browser |
+| `src/pwa` | Opening without a connection, updates and installing |
 | `firestore.rules` | Who may read and write what |
 | `tests` | Tests for the rules and the Firebase version |
 

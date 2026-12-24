@@ -12,6 +12,8 @@ import { DeleteAccount } from './people/DeleteAccount'
 import { Field } from './people/Field'
 import { heaviestLifts } from './people/friendStats'
 import { PhotoButton } from './people/PhotoButton'
+import { DownloadCard } from './profile/DownloadCard'
+import { InstallCard } from './profile/InstallCard'
 import styles from './Profile.module.css'
 
 export default function Profile() {
@@ -37,9 +39,10 @@ export default function Profile() {
       <section className="stack">
         <h2>Settings</h2>
         <div className="halves">
-          <div className="stack"><ThemePicker /><ShareSwitch /></div>
-          <Account />
+          <div className="stack"><Account /><ShareSwitch /></div>
+          <ThemePicker />
         </div>
+        <div className="halves"><InstallCard /><DownloadCard /></div>
         <Link className="link" to="/welcome" state={{ from: '/profile' }}>Show the guide</Link>
       </section>
       <DeleteAccount />

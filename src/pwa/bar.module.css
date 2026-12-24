@@ -1,0 +1,8 @@
+/* A quiet line above the page. It moves the page down and never covers a button. */
+.bar { background: var(--soft); border-bottom: 1px solid var(--line); font-size: 15px }
+.bar > div { max-width: 1040px; margin: auto; padding: 0 20px; min-height: 44px; display: flex; align-items: center; gap: 4px 16px }
+.bar p { padding: 8px 0 }
+.bar button { flex: none; font-size: 15px }
+/* Only true for someone who is logged in, and only they have the navigation. */
+:root:not(:has(:global(.nav))) .sets { display: none }
+@media (max-width: 640px) { .bar > div { padding: 0 16px } }
