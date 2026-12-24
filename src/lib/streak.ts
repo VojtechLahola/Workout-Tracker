@@ -1,6 +1,6 @@
 import type { DateKey, WorkoutLog } from '../types'
 import { addDays, mondayOf } from './dates'
-import { isDone, type Plan } from './progression'
+import { isLifted, type Plan } from './progression'
 
 /** How many weeks the streak shows as marks. */
 export const MARKS = 10
@@ -16,11 +16,11 @@ export interface Streak {
   weeks: { monday: DateKey; counts: boolean }[]
 }
 
-/** Days with a finished exercise, with the name of the workout. Logs after today do not count. */
+/** Days with at least one finished set, with the name of the workout. Logs after today do not count. */
 export const trainingDays = (logs: readonly WorkoutLog[], today: DateKey): ReadonlyMap<DateKey, string> =>
-  new Map(logs.filter((l) => l.date <= today && Object.values(l.entries).some(isDone)).map((l) => [l.date, l.name]))
+  new Map(logs.filter((l) => l.date <= today && Object.values(l.entries).some(isLifted)).map((l) => [l.date, l.name]))
 
-/** A week from Monday to Sunday counts when at least one exercise was finished in it. */
+/** A week from Monday to Sunday counts when something was lifted in it. */
 export function streakOf(logs: readonly WorkoutLog[], today: DateKey): Streak {
   const days = [...trainingDays(logs, today).keys()].sort()
   const counted = new Set(days.map(mondayOf))

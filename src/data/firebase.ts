@@ -9,7 +9,7 @@ import {
   where, writeBatch, type DocumentReference, type WriteBatch,
 } from 'firebase/firestore'
 import { OFFENSIVE, isOffensive } from '../lib/names'
-import type { Friendship, Measurement, Person, Profile, Session, Settings, SharedWorkout, Workout, WorkoutLog } from '../types'
+import type { Friendship, Measurement, OwnExercise, Person, Profile, Session, Settings, SharedWorkout, Workout, WorkoutLog } from '../types'
 import { DEFAULT_SETTINGS, USERNAME, UserError, cleanItems, cleanUsername, type Backend, type UserData } from './backend'
 import type { FirebaseConfig } from './config'
 
@@ -82,6 +82,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
   const settingsRef = (uid: string) => doc(db, 'users', uid)
   const workoutsRef = (uid: string) => collection(db, 'users', uid, 'workouts')
   const logsRef = (uid: string) => collection(db, 'users', uid, 'logs')
+  const exercisesRef = (uid: string) => collection(db, 'users', uid, 'exercises')
   const measurementsRef = (uid: string) => collection(db, 'users', uid, 'measurements')
   const sharedRef = (id: string) => doc(db, 'shared', id)
   const sharesOf = (uid: string) => query(collection(db, 'shared'), where('owner', '==', uid))
@@ -198,7 +199,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
         throw wrong ? new UserError('That password is not right.') : error
       }
       const { uid } = user
-      for (const source of [logsRef(uid), workoutsRef(uid), measurementsRef(uid), sharesOf(uid), friendshipsOf(uid)]) {
+      for (const source of [logsRef(uid), workoutsRef(uid), measurementsRef(uid), exercisesRef(uid), sharesOf(uid), friendshipsOf(uid)]) {
         await deleteAll((await getDocsFromServer(source)).docs.map((d) => d.ref))
       }
       const profile = await getDocFromServer(profileRef(uid))
@@ -222,8 +223,8 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       let missing: ReturnType<typeof setTimeout> | undefined
       const update = (part: Partial<UserData>) => {
         Object.assign(parts, part)
-        const { profile, settings, workouts, logs, measurements } = parts
-        if (profile && settings && workouts && logs && measurements) onData({ profile, settings, workouts, logs, measurements })
+        const { profile, settings, workouts, logs, measurements, ownExercises } = parts
+        if (profile && settings && workouts && logs && measurements && ownExercises) onData({ profile, settings, workouts, logs, measurements, ownExercises })
       }
       const stops = [
         onSnapshot(profileRef(uid), (snap) => {
@@ -237,6 +238,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
         // Sorted by document id, which is the date.
         onSnapshot(logsRef(uid), (snap) => update({ logs: snap.docs.map((d) => d.data() as WorkoutLog) }), onError),
         onSnapshot(measurementsRef(uid), (snap) => update({ measurements: snap.docs.map((d) => d.data() as Measurement) }), onError),
+        onSnapshot(query(exercisesRef(uid), orderBy('createdAt')), (snap) => update({ ownExercises: snap.docs.map((d) => d.data() as OwnExercise) }), onError),
       ]
       return () => { clearTimeout(missing); stops.forEach((stop) => stop()) }
     },
@@ -251,9 +253,10 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       patchSettings(batch, uid, patch)
       return settle(batch.commit())
     },
-    saveWorkout(uid, workout, patch) {
+    saveWorkout(uid, workout, patch) { return this.saveWorkouts(uid, [workout], patch) },
+    saveWorkouts(uid, workouts, patch) {
       const batch = writeBatch(db)
-      batch.set(doc(workoutsRef(uid), workout.id), workout)
+      workouts.forEach((workout) => batch.set(doc(workoutsRef(uid), workout.id), workout))
       patchSettings(batch, uid, patch)
       return settle(batch.commit())
     },
@@ -267,6 +270,8 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       return settle(batch.commit())
     },
     saveLog: (uid, log) => settle(setDoc(doc(logsRef(uid), log.date), log)),
+    deleteLog: (uid, date) => settle(deleteDoc(doc(logsRef(uid), date))),
+    saveOwnExercise: (uid, exercise) => settle(setDoc(doc(exercisesRef(uid), exercise.id), exercise)),
 
     saveMeasurement: (uid, measurement) => settle(setDoc(doc(measurementsRef(uid), measurement.date), measurement)),
     deleteMeasurement: (uid, date) => settle(deleteDoc(doc(measurementsRef(uid), date))),

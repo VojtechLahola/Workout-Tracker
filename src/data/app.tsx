@@ -47,8 +47,9 @@ export interface AppData extends UserData {
   uid: string
   email: string
   backend: Backend
-  /** Popular exercises first, then A to Z. */
+  /** The user's own exercises first, then popular ones, then A to Z. Steps the user changed are already in here. */
   exercises: Exercise[]
+  /** Also has own exercises that are hidden. */
   catalog: ReadonlyMap<string, Exercise>
   today: DateKey
   plan: Plan
@@ -88,24 +89,34 @@ export function AppProvider({ backend, session, loading, failed, blocked, childr
   const { uid, email } = session
   const [data, setData] = useState<UserData | null>(null)
   const [access, setAccess] = useState<Access | null>(null)
-  const [exercises, setExercises] = useState<Exercise[] | null>(null)
+  const [repdb, setRepdb] = useState<Exercise[] | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const today = useToday()
 
   useEffect(() => backend.watchUserData(uid, setData, setError), [backend, uid])
   useEffect(() => backend.watchAccess(uid, setAccess, setError), [backend, uid])
-  useEffect(() => { loadCatalog().then(setExercises, setError) }, [])
+  useEffect(() => { loadCatalog().then(setRepdb, setError) }, [])
 
-  const catalog = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises])
+  const ownExercises = data?.ownExercises
+  const steps = data?.settings.steps
+  const all = useMemo(() => {
+    const own = (ownExercises ?? []).map(({ createdAt: _, hidden: __, ...e }): Exercise => ({ ...e, poses: 1, own: true }))
+    return [...own, ...(repdb ?? [])].map((e) => (steps?.[e.id] ? { ...e, step: steps[e.id]! } : e))
+  }, [repdb, ownExercises, steps])
+  const catalog = useMemo(() => new Map(all.map((e) => [e.id, e])), [all])
+  const exercises = useMemo(() => {
+    const hidden = new Set(ownExercises?.filter((e) => e.hidden).map((e) => e.id))
+    return all.filter((e) => !hidden.has(e.id))
+  }, [all, ownExercises])
   const app = useMemo<AppData | null>(() => {
-    if (!data || !exercises || !access) return null
+    if (!data || !repdb || !access) return null
     return {
       ...data, admin: access.admin, uid, email, backend, exercises, catalog, today,
       plan: buildPlan({ workouts: data.workouts, settings: data.settings, logs: data.logs, catalog, today }),
       workout: (id) => data.workouts.find((w) => w.id === id),
       logFor: (date) => data.logs.find((l) => l.date === date),
     }
-  }, [data, access, exercises, catalog, uid, email, backend, today])
+  }, [data, access, repdb, exercises, catalog, uid, email, backend, today])
 
   if (access?.blocked) return blocked
   if (error && !app) return failed(error)

@@ -51,7 +51,7 @@ describe('backend', () => {
     expect(ann.seen.sessions).toEqual([null, { uid: ann.uid(), email: ann.email }])
     await until(() => expect(ann.seen.data).toBeDefined())
     expect(ann.seen.data).toMatchObject({ profile: { uid: ann.uid(), name: 'ann', username: ann.username, share: true }, workouts: [], logs: [] })
-    expect(ann.seen.data!.settings).toEqual({ theme: 'midnight', week: Array(7).fill(null), startWeights: {} })
+    expect(ann.seen.data!.settings).toEqual({ theme: 'midnight', week: Array(7).fill(null), startWeights: {}, notes: {}, rests: {}, steps: {}, goals: {} })
     expect(ann.seen.errors).toEqual([])
   })
 
@@ -85,7 +85,7 @@ describe('backend', () => {
     await backend.updateProfile(ann.uid(), { name: 'Anna' })
     await until(() => {
       expect(seen.data!.workouts).toEqual([workout])
-      expect(seen.data!.settings).toEqual({ theme: 'midnight', week, startWeights: { bench: 45 } })
+      expect(seen.data!.settings).toEqual({ theme: 'midnight', week, startWeights: { bench: 45 }, notes: {}, rests: {}, steps: {}, goals: {} })
       expect(seen.data!.logs.map((l) => l.date)).toEqual(['2026-12-01', '2026-12-08'])
       expect(seen.data!.profile.name).toBe('Anna')
     })
@@ -97,6 +97,25 @@ describe('backend', () => {
     })
     await says(backend.updateProfile(ann.uid(), { name: '' }), /not allowed/)
     await until(() => expect(seen.data!.profile.name).toBe('Anna'))
+  })
+
+  it('keeps own exercises, several workouts at once, and deletes a log', async () => {
+    const { backend, seen } = ann
+    const own = { id: 'own-1', name: 'Sled push', muscle: 'Legs', equipment: 'machine', weighted: true, unit: 'reps', step: 5, createdAt: 1, hidden: false } as const
+    await backend.saveOwnExercise(ann.uid(), own)
+    await backend.saveWorkouts(ann.uid(), [{ ...workout, id: 'p1' }, { ...workout, id: 'p2', createdAt: 2 }], { week: ['p1', 'p2', null, null, null, null, null] })
+    await backend.saveLog(ann.uid(), { ...log('2026-12-10'), startedAt: 1, endedAt: 2 })
+    await until(() => {
+      expect(seen.data!.ownExercises).toEqual([own])
+      expect(seen.data!.workouts.map((w) => w.id)).toEqual(['p1', 'p2'])
+      expect(seen.data!.logs.at(-1)!.endedAt).toBe(2)
+    })
+    await backend.deleteLog(ann.uid(), '2026-12-10')
+    for (const id of ['p1', 'p2']) await backend.deleteWorkout(ann.uid(), id, Array(7).fill(null))
+    await until(() => {
+      expect(seen.data!.logs).toHaveLength(2)
+      expect(seen.data!.workouts).toEqual([])
+    })
   })
 
   it('does not hang when offline', async () => {

@@ -1,4 +1,4 @@
-import type { Access, DateKey, Friendship, Measurement, Person, Profile, Session, Settings, SharedWorkout, Workout, WorkoutItem, WorkoutLog } from '../types'
+import type { Access, DateKey, Friendship, Measurement, OwnExercise, Person, Profile, Session, Settings, SharedWorkout, Workout, WorkoutItem, WorkoutLog } from '../types'
 
 export type Unsubscribe = () => void
 
@@ -14,6 +14,8 @@ export interface UserData {
   logs: WorkoutLog[]
   /** Oldest first. */
   measurements: Measurement[]
+  /** Oldest first, hidden ones included. */
+  ownExercises: OwnExercise[]
 }
 
 /**
@@ -44,10 +46,15 @@ export interface Backend {
   updateSettings(uid: string, patch: Partial<Settings>): Promise<void>
   /** Saves the workout together with the week and start weights that go with it. */
   saveWorkout(uid: string, workout: Workout, patch: Partial<Pick<Settings, 'week' | 'startWeights'>>): Promise<void>
+  /** Saves several workouts at once, with the week and start weights that go with them. */
+  saveWorkouts(uid: string, workouts: Workout[], patch: Partial<Pick<Settings, 'week' | 'startWeights'>>): Promise<void>
   /** Deletes the workout, takes it out of the week and stops sharing it. Logs stay. */
   deleteWorkout(uid: string, workoutId: string, week: Settings['week']): Promise<void>
   /** Creates or replaces the log of log.date. */
   saveLog(uid: string, log: WorkoutLog): Promise<void>
+  deleteLog(uid: string, date: DateKey): Promise<void>
+  /** Creates or replaces an exercise the user made. */
+  saveOwnExercise(uid: string, exercise: OwnExercise): Promise<void>
   /** Creates or replaces the measurement of measurement.date. */
   saveMeasurement(uid: string, measurement: Measurement): Promise<void>
   deleteMeasurement(uid: string, date: DateKey): Promise<void>
@@ -76,7 +83,7 @@ export interface Backend {
   setBlocked(uid: string, blocked: boolean, adminUid: string): Promise<void>
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'midnight', week: Array<string | null>(7).fill(null), startWeights: {} }
+export const DEFAULT_SETTINGS: Settings = { theme: 'midnight', week: Array<string | null>(7).fill(null), startWeights: {}, notes: {}, rests: {}, steps: {}, goals: {} }
 
 /** Shared workouts come from other people, so everything the rules cannot check is checked here. */
 export function cleanItems(items: unknown): WorkoutItem[] {
@@ -87,7 +94,7 @@ export function cleanItems(items: unknown): WorkoutItem[] {
     const id = item?.exerciseId
     if (typeof id !== 'string' || !id || seen.has(id)) return []
     seen.add(id)
-    return [{ exerciseId: id, sets: count(item!.sets, 20), reps: count(item!.reps, 999) }]
+    return [{ exerciseId: id, sets: count(item!.sets, 20), reps: count(item!.reps, 999), ...(item!.withNext === true && { withNext: true as const }) }]
   })
 }
 

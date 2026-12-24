@@ -41,8 +41,12 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
     try {
       const raw = storage.getItem(KEY)
       if (raw) state = JSON.parse(raw) as State
-      // Saved before measurements existed.
-      if (state.data) state.data.measurements ??= []
+      // Saved before these existed.
+      if (state.data) {
+        state.data.measurements ??= []
+        state.data.ownExercises ??= []
+        state.data.settings = { ...DEFAULT_SETTINGS, ...state.data.settings }
+      }
     } catch { /* unreadable or blocked storage: keep what is in memory */ }
   }
   read()
@@ -75,7 +79,7 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
       if (state.data) throw new UserError('This browser already has an account. Log in instead.')
       commit({
         session: { uid: UID, email },
-        data: { profile: { uid: UID, name: name.trim(), username: handle, share: true, createdAt: Date.now() }, settings: DEFAULT_SETTINGS, workouts: [], logs: [], measurements: [] },
+        data: { profile: { uid: UID, name: name.trim(), username: handle, share: true, createdAt: Date.now() }, settings: DEFAULT_SETTINGS, workouts: [], logs: [], measurements: [], ownExercises: [] },
         friendships: sampleFriends(),
         // Someone may sign up to copy a workout that was shared in this browser.
         shared: state.shared ?? [],
@@ -111,6 +115,7 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
     async saveWorkout(_uid, workout, patch) {
       change((d) => ({ ...d, workouts: upsert(d.workouts, workout, (w) => w.id === workout.id), settings: { ...d.settings, ...patch } }))
     },
+    async saveWorkouts(uid, workouts, patch) { for (const w of workouts) await this.saveWorkout(uid, w, patch) },
     async deleteWorkout(_uid, id, week) {
       change((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id), settings: { ...d.settings, week } }))
       commit({ ...state, shared: (state.shared ?? []).filter((s) => s.workoutId !== id) })
@@ -118,6 +123,8 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
     async saveLog(_uid, log) {
       change((d) => ({ ...d, logs: upsert(d.logs, log, (l) => l.date === log.date).sort((a, b) => (a.date < b.date ? -1 : 1)) }))
     },
+    async deleteLog(_uid, date) { change((d) => ({ ...d, logs: d.logs.filter((l) => l.date !== date) })) },
+    async saveOwnExercise(_uid, exercise) { change((d) => ({ ...d, ownExercises: upsert(d.ownExercises, exercise, (e) => e.id === exercise.id) })) },
 
     async saveMeasurement(_uid, m) {
       change((d) => ({ ...d, measurements: upsert(d.measurements, m, (x) => x.date === m.date).sort((a, b) => (a.date < b.date ? -1 : 1)) }))

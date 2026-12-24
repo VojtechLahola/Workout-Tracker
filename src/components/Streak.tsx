@@ -14,9 +14,9 @@ export function Streak() {
 
   const title = current ? streakLabel(current) : longest ? `Longest streak: ${plural(longest, 'week')}` : 'Weekly streak'
   const text = countedOn ? `This week counts${left ? `, ${plural(left, 'more workout')} planned` : ''}`
-    : current ? `Finish one workout ${lastDay ? 'today' : 'by Sunday'} to keep it`
+    : current ? `Train once ${lastDay ? 'today' : 'by Sunday'} to keep it`
     : longest ? 'Start a new one this week'
-    : 'Finish a workout this week to start your streak'
+    : 'Train once this week to start your streak'
   return (
     <section className={css.streak} aria-label="Weekly streak">
       <p><b>{title}</b><span className="muted">{text}</span></p>

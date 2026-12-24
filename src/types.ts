@@ -15,6 +15,15 @@ export interface Exercise {
   /** One increase in kg. */
   step: number
   poses: 1 | 2
+  /** Made by the user, so it has no picture and no instructions. */
+  own?: true
+}
+
+/** An exercise someone made for themselves. Its id starts with "own-". Only the owner can see it. */
+export interface OwnExercise extends Pick<Exercise, 'id' | 'name' | 'muscle' | 'equipment' | 'weighted' | 'unit' | 'step'> {
+  createdAt: number
+  /** No longer offered in lists. It is never deleted, so old workouts keep its name. */
+  hidden: boolean
 }
 
 export interface ExerciseDetails {
@@ -27,6 +36,8 @@ export interface WorkoutItem {
   sets: number
   /** Reps per set, or seconds when the exercise is a hold. */
   reps: number
+  /** Superset: done in turns with the exercise that follows, resting only after both. */
+  withNext?: true
 }
 
 export interface Workout {
@@ -42,10 +53,12 @@ export type Week = (string | null)[]
 export interface LoggedSet {
   reps: number
   done: boolean
+  /** Weight of this set in kg, only when it differs from the weight of the exercise. */
+  weight?: number
 }
 
 export interface LoggedExercise {
-  /** Weight used in kg. 0 means body weight only. */
+  /** Weight used in kg for most sets. 0 means body weight only. */
   weight: number
   /** Reps the plan asked for in each set. */
   target: number
@@ -59,6 +72,9 @@ export interface WorkoutLog {
   name: string
   items: WorkoutItem[]
   entries: Record<string, LoggedExercise>
+  /** When the first and the last set were ticked off, in milliseconds. Absent when it was filled in on a later day. */
+  startedAt?: number
+  endedAt?: number
 }
 
 /** Body measurements in cm that can be kept, next to the body weight. */
@@ -91,6 +107,14 @@ export interface Settings {
   week: Week
   /** First weight in kg for an exercise, chosen when it is added to a workout. */
   startWeights: Record<string, number>
+  /** The four below are by exercise id, and only hold what the user changed. */
+  notes: Record<string, string>
+  /** Seconds of rest after a set. 0 is off. */
+  rests: Record<string, number>
+  /** One increase in kg, instead of the usual step. */
+  steps: Record<string, number>
+  /** Weight in kg to work towards. */
+  goals: Record<string, number>
 }
 
 /** The part of an account that other signed-in people can look up by username. */
