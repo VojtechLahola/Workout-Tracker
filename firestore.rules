@@ -41,7 +41,8 @@ service cloud.firestore {
     // The public part of an account. It can be opened by id. Only admins can list everyone.
     match /profiles/{uid} {
       function valid(p) {
-        return p.keys().hasOnly(['name', 'username', 'share', 'createdAt'])
+        return p.keys().hasOnly(['name', 'username', 'share', 'createdAt', 'photo'])
+          && (!('photo' in p) || (p.photo is string && p.photo.size() <= 40000 && p.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$')))
           && text(p.name, 40) && decent(p.name) && p.username is string && p.share is bool && p.createdAt is int;
       }
       allow get: if isActive() || isMe(uid);
@@ -49,9 +50,10 @@ service cloud.firestore {
       // A profile and its username are always created and deleted together.
       allow create: if isActive() && isMe(uid) && valid(request.resource.data)
         && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
-      allow update: if isActive() && isMe(uid) && valid(request.resource.data) && changed().hasOnly(['name', 'share']);
-      // Admins can rename someone. The new username must then belong to that person, and the old one must be free again.
-      allow update: if isAdmin() && valid(request.resource.data) && changed().hasOnly(['name', 'username'])
+      allow update: if isActive() && isMe(uid) && valid(request.resource.data) && changed().hasOnly(['name', 'share', 'photo']);
+      // Admins can rename someone and remove a picture, but not choose one. The new username must then belong to that person, and the old one must be free again.
+      allow update: if isAdmin() && valid(request.resource.data) && changed().hasOnly(['name', 'username', 'photo'])
+        && !('photo' in changed() && 'photo' in request.resource.data)
         && (request.resource.data.username == resource.data.username
           || (getAfter(usernamePath(request.resource.data.username)).data.uid == uid && !existsAfter(usernamePath(resource.data.username))));
       allow delete: if isMe(uid) && !existsAfter(usernamePath(resource.data.username));

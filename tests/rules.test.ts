@@ -365,3 +365,28 @@ describe('shared workouts', () => {
     await assertSucceeds(deleteDoc(doc(as('ann'), 'shared/s1')))
   })
 })
+
+describe('profile pictures', () => {
+  const photo = (n = 12_000) => `data:image/jpeg;base64,${'A'.repeat(n)}`
+  const ann = (uid: string) => doc(as(uid), 'profiles', 'ann')
+  it('are set and removed by their owner', async () => {
+    await assertSucceeds(updateDoc(ann('ann'), { photo: photo(39_000) }))
+    await assertSucceeds(updateDoc(ann('ann'), { name: 'Anna' }))
+    await assertFails(updateDoc(ann('ben'), { photo: photo() }))
+    await assertFails(updateDoc(ann('ben'), { photo: deleteField() }))
+    await assertSucceeds(updateDoc(ann('ann'), { photo: deleteField() }))
+  })
+  it('are small JPEG files, never an address', async () => {
+    for (const bad of [photo(40_001), 'https://example.com/a.jpg', 'data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', `${photo(4)}"`, '', 5]) {
+      await assertFails(updateDoc(ann('ann'), { photo: bad }))
+    }
+  })
+  it('can be removed by an admin, not chosen', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore() as unknown as Firestore, 'admins/dan'), {}))
+    await updateDoc(ann('ann'), { photo: photo() })
+    await assertSucceeds(updateDoc(ann('dan'), { name: 'Renamed' }))
+    await assertFails(updateDoc(ann('dan'), { photo: photo(8) }))
+    await assertSucceeds(updateDoc(ann('dan'), { photo: deleteField() }))
+    await assertFails(updateDoc(ann('dan'), { photo: photo(8) }))
+  })
+})
