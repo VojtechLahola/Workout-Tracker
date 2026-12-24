@@ -1,0 +1,53 @@
+/* Stays in view: how far you are and how long you are busy. */
+.status { position: sticky; top: 64px; z-index: 4; margin: -8px -20px; padding: 10px 20px 12px; background: var(--bg) }
+.status p { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px }
+.status b { margin-right: auto }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px }
+.group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; border: 1px solid var(--frame); padding: 20px 28px }
+/* A finished exercise is one slim line. */
+.group:has(> button:only-child) { padding: 8px 28px }
+.group > * + :global(*) { border-top: 1px solid var(--line); padding-top: 18px }
+.group > .label + * { border-top: 0; padding-top: 0 }
+.current { border-color: var(--edge) }
+/* Room for the line above and the rest bar below when it is scrolled into view. */
+.list [data-current] { scroll-margin: 140px 0 calc(var(--tabbar) + 100px) }
+.label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px }
+.body, .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px }
+.end { display: grid; gap: 12px; justify-items: start }
+@media (min-width: 821px) {
+  .body { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 28px }
+  .side { position: sticky; top: 140px }
+  .end { justify-items: stretch }
+}
+@media (max-width: 640px) {
+  .status { top: 0; margin: -4px -16px; padding: 10px 16px 12px }
+  .group { padding: 14px 16px }
+  .group:has(> button:only-child) { padding: 6px 16px }
+  .end { justify-items: stretch }
+  .end > p { text-align: center }
+}
+
+.finish { scroll-margin-top: 140px; outline: none }
+.finish h2 { display: flex; align-items: center; gap: 8px }
+.finish h2 svg { color: var(--accent); stroke-width: 3; width: 24px }
+.totals { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 32px; color: var(--muted) }
+.totals b { display: block; font-size: 30px; line-height: 1.15; color: var(--ink) }
+.plain { list-style: none; padding: 0; margin-top: 6px }
+.plain li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line) }
+.plain li > span > span { display: block }
+.plain span .up { display: inline }
+.plain b { font-size: 22px }
+
+/* What is coming */
+.coming { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 12px }
+.coming h2 { font-size: 18px }
+.coming strong { font-size: 28px; line-height: 1.1 }
+.coming small { font-size: 16px; color: var(--muted) }
+.coming a { text-decoration: none }
+.coming a:hover { text-decoration: underline }
+
+.finish > :is(h2, p) + p { margin-top: 6px }
+.finish > button { margin-top: 10px }
+.choices { list-style: none; padding: 0; display: grid; gap: 8px; margin: 12px 0 0 }
+.choices button { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; padding: 8px 14px 8px 8px; border: 0; border-radius: 14px; background: var(--soft); text-align: left }
+.choices span span { display: block }

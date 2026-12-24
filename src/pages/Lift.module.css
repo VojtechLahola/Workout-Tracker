@@ -25,8 +25,7 @@
 
 .sets { list-style: none; padding: 0; display: grid; gap: 4px }
 .sets li { display: flex; align-items: center; gap: 8px; min-height: 54px; margin: 0 -8px; padding: 4px 8px; border-radius: 14px }
-.sets.readOnly { gap: 0; margin-bottom: 4px }
-.sets.readOnly li { min-height: 44px; margin: 0; padding: 8px 0; border-radius: 0; border-top: 1px solid var(--line) }
+.sets small { display: block; font-size: 14px; line-height: 1.2; color: var(--muted) }
 .reps { min-width: 62px; text-align: center }
 .seconds { min-width: 92px; text-align: center }
 .tick { width: 56px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 2px solid var(--edge); background: none }
@@ -38,8 +37,6 @@
 .tick[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on) }
 .actions { margin-top: 12px; display: grid; gap: 12px; scroll-margin-bottom: calc(var(--tabbar) + 100px) }
 .why { margin-top: 8px }
-.lengths { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 12px 0 10px }
-.lengths button { justify-content: center; padding: 0 }
 
 .poses { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 16px; max-width: 560px }
 .poses figure { margin: 0 }
@@ -65,5 +62,5 @@
   .number { font-size: 84px }
   .long { font-size: 64px }
   .words { font-size: 36px }
-  .sets:not(.readOnly) li { min-height: 60px }
+  .sets li { min-height: 60px }
 }

@@ -31,7 +31,8 @@ export function useRest() {
   const keep = (value: Rest | null) => { setRest(value); remember('rest', value) }
   return {
     length, rest,
-    start: () => { if (length) keep({ end: Date.now() + length * 1000, total: length }) },
+    /** Some exercises have a rest of their own. 0 is no rest. */
+    start: (seconds: number = length) => keep(seconds ? { end: Date.now() + seconds * 1000, total: seconds } : null),
     stop: () => keep(null),
     add: (seconds: number) => { if (rest) keep({ end: rest.end + seconds * 1000, total: rest.total + seconds }) },
     /** A rest that is running gets the new length too, counted from when it started. */

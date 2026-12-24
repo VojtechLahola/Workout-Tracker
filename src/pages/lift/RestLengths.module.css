@@ -1,0 +1,2 @@
+.lengths { display: grid; grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); gap: 6px; margin: 12px 0 10px }
+.lengths button { justify-content: center; padding: 0 }
