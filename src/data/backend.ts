@@ -39,6 +39,8 @@ export interface Backend {
   /** Calls onData once everything has loaded, and again after each change on any device. */
   watchUserData(uid: string, onData: (data: UserData) => void, onError: (error: Error) => void): Unsubscribe
   updateProfile(uid: string, patch: Partial<Pick<Profile, 'name' | 'share'>>): Promise<void>
+  /** Null removes the picture. Admins may remove the picture of anyone. */
+  setPhoto(uid: string, photo: string | null): Promise<void>
   updateSettings(uid: string, patch: Partial<Settings>): Promise<void>
   /** Saves the workout together with the week and start weights that go with it. */
   saveWorkout(uid: string, workout: Workout, patch: Partial<Pick<Settings, 'week' | 'startWeights'>>): Promise<void>
@@ -89,5 +91,7 @@ export function cleanItems(items: unknown): WorkoutItem[] {
   })
 }
 
+/** Longest picture that the rules accept, in characters. */
+export const MAX_PHOTO = 40_000
 export const USERNAME = /^[a-z0-9_]{3,20}$/
 export const cleanUsername = (s: string) => s.trim().replace(/^@/, '').toLowerCase()

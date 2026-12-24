@@ -99,6 +99,8 @@ export interface Profile {
   name: string
   /** Lowercase letters, digits and underscores, 3 to 20 long, unique. */
   username: string
+  /** Small square picture as a data: URL. Absent when there is none. */
+  photo?: string
   /** Friends may read this person's logs. */
   share: boolean
   createdAt: number

@@ -101,6 +101,12 @@ export function createLocalBackend(storage: Storage = localStorage): Backend {
       if (patch.name && isOffensive(patch.name)) throw new UserError(OFFENSIVE)
       change((d) => ({ ...d, profile: { ...d.profile, ...patch } }))
     },
+    async setPhoto(_uid, photo) {
+      change((d) => {
+        const { photo: _old, ...profile } = d.profile
+        return { ...d, profile: photo ? { ...profile, photo } : profile }
+      })
+    },
     async updateSettings(_uid, patch) { change((d) => ({ ...d, settings: { ...d.settings, ...patch } })) },
     async saveWorkout(_uid, workout, patch) {
       change((d) => ({ ...d, workouts: upsert(d.workouts, workout, (w) => w.id === workout.id), settings: { ...d.settings, ...patch } }))

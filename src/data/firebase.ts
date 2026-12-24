@@ -4,7 +4,7 @@ import {
   initializeAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
 } from 'firebase/auth'
 import {
-  collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocFromServer, getDocs, getDocsFromServer, initializeFirestore,
+  collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getDocFromServer, getDocs, getDocsFromServer, initializeFirestore,
   memoryLocalCache, onSnapshot, orderBy, persistentLocalCache, persistentMultipleTabManager, query, runTransaction, setDoc, updateDoc,
   where, writeBatch, type DocumentReference, type WriteBatch,
 } from 'firebase/firestore'
@@ -245,6 +245,7 @@ export function createFirebaseBackend(config: FirebaseConfig, { emulator = false
       if (patch.name && isOffensive(patch.name)) throw new UserError(OFFENSIVE)
       await settle(updateDoc(profileRef(uid), patch))
     },
+    setPhoto: (uid, photo) => settle(updateDoc(profileRef(uid), { photo: photo ?? deleteField() })),
     updateSettings(uid, patch) {
       const batch = writeBatch(db)
       patchSettings(batch, uid, patch)

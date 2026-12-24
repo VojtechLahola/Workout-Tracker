@@ -139,6 +139,15 @@ describe('backend', () => {
     await until(() => expect(ben.seen.friends![0]!.status).toBe('accepted'))
   })
 
+  it('keeps a profile picture', async () => {
+    const photo = `data:image/jpeg;base64,${'A'.repeat(12_000)}`
+    await ann.backend.setPhoto(ann.uid(), photo)
+    await until(() => expect(ann.seen.data!.profile.photo).toBe(photo))
+    await says(ann.backend.setPhoto(ann.uid(), 'https://example.com/me.jpg'), /not allowed/)
+    await ann.backend.setPhoto(ann.uid(), null)
+    await until(() => expect(ann.seen.data!.profile).not.toHaveProperty('photo'))
+  })
+
   it('keeps measurements', async () => {
     const { backend, seen } = ann
     await backend.saveMeasurement(ann.uid(), { date: '2026-12-08', weight: 80.5, waist: 82 })
