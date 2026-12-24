@@ -3,12 +3,13 @@
 .line { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 14px; align-items: center }
 .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px }
 span.badge { background: var(--bad); color: var(--bg) }
-/* Both buttons keep their place, whatever they say. */
-.actions { display: grid; grid-template-columns: 96px 96px; gap: 8px }
-.actions button { padding-inline: 8px }
+/* The buttons share the width on a phone. */
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px }
+.actions button { padding-inline: 14px }
 .rename { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end }
 @media (max-width: 640px) {
   .tools, .rename { grid-template-columns: minmax(0, 1fr) }
   .line { gap: 12px }
-  .actions { grid-column: 1 / -1; grid-template-columns: 1fr 1fr }
+  .actions { grid-column: 1 / -1 }
+  .actions button { flex: 1 1 auto }
 }

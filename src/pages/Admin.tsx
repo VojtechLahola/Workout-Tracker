@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
+import { Avatar } from '../components/Avatar'
 import { Back } from '../components/Back'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { dayMonth, todayKey } from '../lib/dates'
-import { initial } from '../lib/format'
 import type { Person } from '../types'
 import styles from './Admin.module.css'
 import { Field } from './people/Field'
@@ -76,19 +76,25 @@ function PersonRow({ person, onChanged }: { person: Person; onChanged: () => Pro
       await onChanged()
     }
   }
+  const removePhoto = async () => {
+    if (await run(() => backend.setPhoto(person.uid, null))) await onChanged()
+  }
   const block = async () => {
     if (await run(() => backend.setBlocked(person.uid, !person.blocked, uid))) await onChanged()
   }
   return (
     <li className={styles.person}>
       <div className={styles.line}>
-        <span className="avatar" aria-hidden="true">{initial(person.name)}</span>
+        <Avatar of={person} />
         <div>
           <p className={styles.name}><b>{person.name}</b>{person.blocked && <span className={`chip ${styles.badge}`}>Blocked</span>}{person.uid === uid && <span className="chip">You</span>}</p>
           <p className="muted small">{person.username}, joined {joined(person.createdAt)}</p>
         </div>
         <div className={styles.actions}>
           <button className="secondary" aria-expanded={renaming} aria-label={`Rename ${person.name}`} onClick={open}>Rename</button>
+          {person.photo && person.uid !== uid && (
+            <button className="secondary" disabled={busy} aria-label={`Remove the picture of ${person.name}`} onClick={() => void removePhoto()}>Remove picture</button>
+          )}
           {person.uid !== uid && (
             <button className="secondary" disabled={busy} aria-label={`${person.blocked ? 'Unblock' : 'Block'} ${person.name}`} onClick={() => void block()}>
               {person.blocked ? 'Unblock' : 'Block'}

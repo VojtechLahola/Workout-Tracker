@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Avatar } from '../components/Avatar'
 import { Icon } from '../components/Icon'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { cleanUsername } from '../data/backend'
-import { initial } from '../lib/format'
 import type { Friendship, Profile } from '../types'
 import styles from './Friends.module.css'
 import { Field } from './people/Field'
@@ -68,7 +68,7 @@ function FriendRow({ friend, logs }: { friend: Profile; logs: FriendLogs }) {
   return (
     <li>
       <Link className={styles.friend} to={`/friends/${friend.uid}`}>
-        <span className="avatar" aria-hidden="true">{initial(friend.name)}</span>
+        <Avatar of={friend} />
         <span><b className={styles.name}>{friend.name}</b><span className={`muted ${styles.last}`}>{text}</span>{streak && <span className={styles.last}>{streak}</span>}</span>
         {count > 0 && <span className={styles.count}><b className="num">{count}</b> <span className="muted">this week</span></span>}
         <Icon name="right" />
@@ -114,7 +114,7 @@ function Request({ request: { id, status, profile } }: { request: Friendship }) 
   return (
     <div>
       <div className={`row ${status === 'incoming' ? styles.request : ''}`}>
-        <span className="avatar" aria-hidden="true">{initial(profile.name)}</span>
+        <Avatar of={profile} />
         <div className="grow">
           <b>{profile.name}</b>
           <p className="muted">{status === 'incoming' ? `${profile.username} wants to be friends` : 'Waiting for an answer'}</p>

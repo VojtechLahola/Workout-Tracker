@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
+import { Avatar } from '../components/Avatar'
 import { Back } from '../components/Back'
 import { Icon } from '../components/Icon'
 import { LineChart } from '../components/LineChart'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { monthName } from '../lib/dates'
-import { initial, kg, plural, weightLabel } from '../lib/format'
+import { kg, plural, weightLabel } from '../lib/format'
 import { liftHistory, type WeightPoint } from '../lib/progression'
 import type { Profile, WorkoutLog } from '../types'
 import styles from './Friend.module.css'
@@ -59,7 +60,7 @@ function FriendProgress({ friend }: { friend: Profile }) {
       <section>
         <Back to="/friends">Friends</Back>
         <div className="row">
-          <span className="avatar" aria-hidden="true">{initial(friend.name)}</span>
+          <Avatar of={friend} />
           <div>
             <h1>{friend.name}</h1>
             <p className="muted">{finished.length ? `${plural(inMonth(finished), 'workout')} in ${monthName(today)}, you did ${inMonth(finishedLogs(mine))}` : friend.username}</p>

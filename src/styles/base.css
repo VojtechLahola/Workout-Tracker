@@ -74,7 +74,7 @@ button.chip { min-height: 44px; padding: 0 16px; font-size: 15px }
 select { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; height: 46px; padding: 0 12px; font-weight: 600; max-width: 100% }
 
 .picture { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: contain; background: var(--soft); border-radius: 12px }
-.avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-weight: 700; flex: none }
+.avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-weight: 700; flex: none; object-fit: cover }
 
 .nav { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5 }
 .nav > div { max-width: 1040px; margin: auto; padding: 0 20px; min-height: 64px; display: flex; align-items: center }
