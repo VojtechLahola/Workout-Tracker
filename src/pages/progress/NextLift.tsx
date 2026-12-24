@@ -5,7 +5,8 @@ import { useApp } from '../../data/app'
 import { longDate, shortDate } from '../../lib/dates'
 import { kg, setsLabel, weightLabel } from '../../lib/format'
 import { WINS_TO_INCREASE, type PlannedExercise } from '../../lib/progression'
-import type { Workout } from '../../types'
+import type { Exercise, Workout } from '../../types'
+import { weightOn, weightReason } from '../schedule/reason'
 import type { ComingLift } from './lifts'
 import styles from './NextLift.module.css'
 
@@ -17,7 +18,8 @@ export function NextLift({ id, lift, soonest, home }: {
   soonest: ComingLift | undefined
   home: Workout | undefined
 }) {
-  const { catalog, today } = useApp()
+  const app = useApp()
+  const { catalog, today } = app
   if (!lift) {
     return (
       <section className={`card ${styles.hero}`}>
@@ -35,40 +37,47 @@ export function NextLift({ id, lift, soonest, home }: {
   const { day, item } = lift
   const isToday = day.date === today
   const exercise = catalog.get(id)
+  const known = weightOn(app, item, undefined) !== null
   // Body weight stays the same until weight is added, so there is nothing to count.
-  const counts = exercise && (exercise.weighted || item.weight > 0)
+  const counts = exercise && known && (exercise.weighted || item.weight > 0)
   return (
     <section className={`card ${styles.hero}`}>
       <Picture id={id} />
       <div className={styles.facts}>
         <h2>{isToday ? 'Today' : longDate(day.date)}</h2>
         <p className="muted">{day.name}</p>
-        <p className={`num ${styles.weight} ${item.weight ? '' : styles.words}`}>{weightLabel(item.weight)}</p>
+        <p className={`num ${styles.weight} ${known && item.weight ? '' : styles.words}`}>{known ? weightLabel(item.weight) : 'No weight yet'}</p>
         <p>
           {setsLabel(item.sets, item.reps, exercise?.unit)}
-          {item.increase > 0 && <>, <span className="accent">up {kg(item.increase)} kg</span></>}
+          {known && item.increase > 0 && <>, <span className="accent">up {kg(item.increase)} kg</span></>}
+          {item.lowered && <>, {kg(item.lowered.by)} kg less</>}
         </p>
+        {!known && <p className="muted">Choose your first weight when you start.</p>}
       </div>
       <div className={styles.act}>
         {soonest && soonest.day.date !== day.date
           ? <p className="muted">You do it before that too: {weightLabel(soonest.item.weight).toLowerCase()} on {shortDate(soonest.day.date)} in {soonest.day.name}.</p>
-          : counts && <Wins item={item} step={exercise.step} />}
+          : counts && <Wins item={item} exercise={exercise} />}
         <Link className={isToday ? 'primary' : 'secondary'} to={`/lift/${day.date}/${id}`}>{isToday ? 'Start this exercise' : 'Open this day'}</Link>
       </div>
     </section>
   )
 }
 
-/** How many of the three successful workouts at this weight are done. */
-function Wins({ item: { wins, weight }, step }: { item: PlannedExercise; step: number }) {
+/** How many of the three successful workouts at this weight are done. After a step down it says why, and counts from zero. */
+function Wins({ item, exercise }: { item: PlannedExercise; exercise: Exercise }) {
+  const { wins, weight } = item
   const left = WINS_TO_INCREASE - wins
+  const goal = exercise.unit === 'seconds' ? 'Hold every set for the full time' : 'Finish every rep'
   return (
     <div className={styles.wins}>
       <div aria-hidden="true">{Array.from({ length: WINS_TO_INCREASE }, (_, i) => <i key={i} className={i < wins ? styles.won : ''} />)}</div>
-      <p>
-        <b>{wins} of {WINS_TO_INCREASE} done at this weight.</b>{' '}
-        <span className="muted">Finish every rep {left === 1 ? 'this time' : `in ${left} ${wins ? 'more ' : ''}workouts in a row`} to go up to {kg(weight + step)} kg.</span>
-      </p>
+      {item.lowered ? <p className="muted">{weightReason(item, exercise, { first: false, certain: true })}</p> : (
+        <p>
+          <b>{wins} of {WINS_TO_INCREASE} done at this weight.</b>{' '}
+          <span className="muted">{goal} {left === 1 ? 'this time' : `in ${left} ${wins ? 'more ' : ''}workouts in a row`} to go up to {kg(weight + exercise.step)} kg.</span>
+        </p>
+      )}
     </div>
   )
 }
@@ -89,6 +98,7 @@ export function ComingDays({ id, lifts }: { id: string; lifts: ComingLift[] }) {
               <b className="num">{item.weight ? `${kg(item.weight)} kg` : `${item.reps} ${unit}`}</b>
               {item.increase
                 ? <span className={styles.change}><Icon name="up" />Up {kg(item.increase)} kg</span>
+                : item.lowered ? <span className={styles.change}><Icon name="down" />{kg(item.lowered.by)} kg less</span>
                 : <span className={styles.change}>{item.weight ? 'Same' : 'Body weight'}</span>}
             </Link>
           </li>

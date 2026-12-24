@@ -2,11 +2,17 @@
 .facts > div { display: flex; flex-direction: column }
 .facts dt { font-size: 14px; color: var(--muted) }
 .facts dd { margin: 0; font-size: 20px; font-weight: 600 }
-.ranges { margin-top: 18px; gap: 8px }
-.chart, .best { margin-top: 20px }
-.rule { margin-top: 20px; font-size: 15px }
+.metrics { margin-top: 20px; gap: 8px }
+.about { margin-top: 10px; font-size: 15px; max-width: 62ch }
+/* Quieter than the choice above it. */
+.ranges { gap: 0; margin: 10px 0 0 -12px }
+.range { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-weight: 600; font-size: 15px }
+.range:hover { color: var(--ink) }
+.range[aria-pressed=true] { background: var(--soft); color: var(--ink) }
+.chart { margin-top: 20px }
+.ranges + .chart { margin-top: 12px }
+.rule { margin-top: 20px; font-size: 15px; max-width: 70ch }
 .list { margin-top: 8px }
-.rule + .list { margin-top: 12px }
 .list summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600 }
 .list summary::before { content: "+"; width: 22px; color: var(--accent) }
 .list[open] summary::before { content: "–" }
@@ -14,4 +20,13 @@
 .table :is(th, td) { text-align: left; padding: 9px 0; border-top: 1px solid var(--line) }
 .table th { color: var(--muted); font-weight: 400 }
 .table :is(th, td):last-child { text-align: right }
-@media (max-width: 640px) { .facts { justify-content: space-between; column-gap: 12px } .facts dd { font-size: 18px } }
+
+.text { margin-top: 6px }
+.days { list-style: none; padding: 0; margin-top: 10px }
+.days li { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line) }
+.days span > span { display: block }
+@media (max-width: 640px) {
+  .facts { justify-content: space-between; column-gap: 12px }
+  .facts dd { font-size: 18px }
+  .days li { grid-template-columns: 104px minmax(0, 1fr) }
+}

@@ -22,6 +22,10 @@ describe('valueTicks', () => {
   })
 })
 
+it('keeps to a few steps for large totals', () => {
+  for (const most of [3, 4]) expect(valueTicks([1200, 48_000], most).length).toBeLessThanOrEqual(7)
+})
+
 describe('dateTicks', () => {
   it('labels each month when there is room', () => {
     expect(dateTicks('2026-10-05', '2027-02-15', 54, 800).map((t) => t.text)).toEqual(['Oct', 'Nov', 'Dec', 'Jan', 'Feb'])

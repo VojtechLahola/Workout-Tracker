@@ -4,8 +4,12 @@ import { shortDate } from '../../lib/dates'
 import { plural } from '../../lib/format'
 import { BodyLink } from '../body/BodyLink'
 import { byNextDay, otherExercises } from './lifts'
+import { MonthCard } from './MonthCard'
+import { MuscleCard } from './MuscleCard'
 import { Overview } from './Overview'
 import { PickRow } from './PickRow'
+import { LatestRecords } from './Records'
+import styles from './Progress.module.css'
 
 /** First step: choose one of your workouts. */
 export default function Progress() {
@@ -40,7 +44,12 @@ export default function Progress() {
           <PickRow to="/progress/other" picture={pictureOf(others)} name="Other exercises" detail="Not in a workout now" value={plural(others.length, 'exercise')} />
         )}
       </ul>
+      <div className={`halves ${styles.cards}`}>
+        <MuscleCard />
+        <MonthCard />
+      </div>
       <Overview />
+      <LatestRecords />
       <BodyLink />
     </>
   )

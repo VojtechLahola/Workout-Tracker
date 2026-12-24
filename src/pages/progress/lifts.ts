@@ -1,5 +1,5 @@
-import { dayMonth, daysBetween, monthName } from '../../lib/dates'
-import { isDone, type Plan, type PlannedDay, type PlannedExercise, type WeightPoint } from '../../lib/progression'
+import { dayMonth, daysBetween, monthName, shortDate } from '../../lib/dates'
+import { isLifted, type Plan, type PlannedDay, type PlannedExercise, type WeightPoint } from '../../lib/progression'
 import type { DateKey, Workout, WorkoutLog } from '../../types'
 
 export interface ComingLift {
@@ -27,7 +27,7 @@ export function byNextDay(plan: Plan, workouts: readonly Workout[]) {
 export function otherExercises(workouts: readonly Workout[], logs: readonly WorkoutLog[]): string[] {
   const current = new Set(workouts.flatMap((w) => w.items.map((i) => i.exerciseId)))
   const done = [...logs].sort((a, b) => (a.date < b.date ? 1 : -1))
-    .flatMap((l) => l.items.map((i) => i.exerciseId).filter((id) => isDone(l.entries[id])))
+    .flatMap((l) => l.items.map((i) => i.exerciseId).filter((id) => isLifted(l.entries[id])))
   return [...new Set(done)].filter((id) => !current.has(id))
 }
 
@@ -55,12 +55,15 @@ export function neighbors(workout: Workout, exerciseId: string) {
 export const RANGES = [{ name: '3 months', days: 91 }, { name: '1 year', days: 365 }, { name: 'All', days: Infinity }] as const
 
 /** The time ranges that show less than everything, and "All". Empty when there is nothing to choose. */
-export function rangesFor(history: readonly WeightPoint[], today: DateKey) {
+export function rangesFor(history: readonly { date: DateKey }[], today: DateKey) {
   const age = history[0] ? daysBetween(history[0].date, today) : 0
   const ranges = RANGES.filter((r) => r.days < age || r.days === Infinity)
   return ranges.length > 1 ? ranges : []
 }
 
 /** The lifts of the last days. The latest lift always stays, so the graph is never empty. */
-export const lastDays = (history: readonly WeightPoint[], days: number, today: DateKey) =>
+export const lastDays = <T extends { date: DateKey }>(history: readonly T[], days: number, today: DateKey) =>
   history.filter((p, i) => i === history.length - 1 || daysBetween(p.date, today) <= days)
+
+/** "Fri 12 Dec", with the year when it was another one. */
+export const dayLabel = (date: DateKey, today: DateKey) => shortDate(date) + (date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${date.slice(0, 4)}`)

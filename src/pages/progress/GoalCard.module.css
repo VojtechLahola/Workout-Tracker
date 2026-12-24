@@ -1,0 +1,7 @@
+.goal { display: grid; justify-items: start; gap: 12px }
+.goal > p { max-width: 62ch }
+.weight { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -.03em }
+.way { width: 100%; max-width: 480px }
+.way p { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px }
+.form { width: 100%; max-width: 360px; display: grid; gap: 14px }
+button.quiet { color: var(--muted) }

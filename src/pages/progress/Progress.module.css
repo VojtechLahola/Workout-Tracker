@@ -10,7 +10,14 @@ a.pick { grid-template-columns: 88px minmax(0, 1fr) auto 20px }
 .stepper { flex: none; display: flex; align-items: center; gap: 10px; white-space: nowrap }
 .off { opacity: .35 }
 @media (max-width: 640px) {
+  .cards:global(.halves) { gap: 20px }
   a.pick { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding: 10px }
   .pick > svg { display: none }
   .name b, .value b { font-size: 16px }
 }
+.note { white-space: pre-wrap; overflow-wrap: anywhere }
+.sort { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 8px }
+.search { flex: 1 1 240px }
+.latest { display: grid; gap: 14px }
+.latestHead { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.latestHead a svg { flex: none }

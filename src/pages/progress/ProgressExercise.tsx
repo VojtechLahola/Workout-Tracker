@@ -3,7 +3,9 @@ import { Back } from '../../components/Back'
 import { Icon } from '../../components/Icon'
 import { useApp } from '../../data/app'
 import type { Workout } from '../../types'
+import { weightOn } from '../schedule/reason'
 import { ComingDays, NextLift } from './NextLift'
+import { GoalCard } from './GoalCard'
 import { comingLifts, neighbors, otherExercises } from './lifts'
 import { Results } from './Results'
 import styles from './Progress.module.css'
@@ -11,7 +13,8 @@ import styles from './Progress.module.css'
 /** Last step: one exercise, with the next lift first, then the coming days and the graph. */
 export default function ProgressExercise() {
   const { workoutId, exerciseId: id = '' } = useParams()
-  const { catalog, plan, workouts, logs, workout: find } = useApp()
+  const app = useApp()
+  const { catalog, plan, workouts, logs, settings, workout: find } = app
   const opened = workoutId ? find(workoutId) : undefined
   // Links from other pages name no workout, so the way back is a workout that has this exercise.
   const home = opened ?? workouts.find((w) => w.items.some((i) => i.exerciseId === id))
@@ -20,7 +23,10 @@ export default function ProgressExercise() {
 
   const coming = comingLifts(plan, id)
   const next = (opened && comingLifts(plan, id, opened.id)[0]) ?? coming[0]
+  // Without a first weight the planned ones count up from 0, which says nothing useful.
+  const known = !next || weightOn(app, next.item, undefined) !== null
   const others = coming.filter((l) => l.day.date !== next?.day.date).slice(0, 6)
+  const note = settings.notes[id]
   return (
     <>
       <section className="head">
@@ -31,10 +37,12 @@ export default function ProgressExercise() {
           {home && <Stepper workout={home} id={id} />}
         </div>
         <h1>{catalog.get(id)?.name ?? 'Unknown exercise'}</h1>
+        {note && <p className={styles.note}><span className="muted">Your note:</span> {note}</p>}
       </section>
       <NextLift id={id} lift={next} soonest={coming[0]} home={home} />
-      {others.length > 0 && <ComingDays id={id} lifts={others} />}
-      <Results key={id} id={id} />
+      {known && others.length > 0 && <ComingDays id={id} lifts={others} />}
+      <GoalCard key={`goal-${id}`} id={id} />
+      <Results key={id} id={id} showPlan={known} />
     </>
   )
 }

@@ -45,7 +45,7 @@ it('knows the exercises next to one in a workout', () => {
   expect(neighbors(w, 'squat').next).toBeUndefined()
 })
 it('offers a time range only when it hides something', () => {
-  const from = (date: string) => rangesFor([{ date, weight: 50 }], today).map((r) => r.name)
+  const from = (date: string) => rangesFor([{ date }], today).map((r) => r.name)
   expect(rangesFor([], today)).toEqual([])
   expect(from('2026-12-01')).toEqual([])
   expect(from('2026-06-01')).toEqual(['3 months', 'All'])

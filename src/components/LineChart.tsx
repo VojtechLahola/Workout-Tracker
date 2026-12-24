@@ -18,6 +18,7 @@ export interface ChartSeries {
   planned?: boolean
 }
 
+/** Room for the numbers beside the graph. Long ones get more. */
 const LEFT = 42
 const RIGHT = 18
 const TOP = 30
@@ -35,8 +36,8 @@ export function LineChart({ series, label, today, height, unit }: {
   /** Draws the border between done and planned here. */
   today?: DateKey
   height?: number
-  /** For values that were measured, not lifted: their unit, and days are not called done. */
-  unit?: 'kg' | 'cm'
+  /** For values that are not a lifted weight: their unit, and days are not called done. */
+  unit?: 'kg' | 'cm' | 'reps' | 'sec'
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -68,8 +69,9 @@ export function LineChart({ series, label, today, height, unit }: {
   const ticks = valueTicks(shown.flatMap((s) => s.points.map((p) => p.value)), width < 560 ? 3 : 4)
   const low = ticks[0]!
   const high = ticks.at(-1)!
+  const left = Math.max(LEFT, ...ticks.map((v) => kg(v).length * 8 + 8))
   // A single day stands in the middle.
-  const x = (date: DateKey) => (days ? LEFT + (daysBetween(first, date) / days) * (right - LEFT) : (LEFT + right) / 2)
+  const x = (date: DateKey) => (days ? left + (daysBetween(first, date) / days) * (right - left) : (left + right) / 2)
   const y = (value: number) => TOP + ((high - value) / (high - low)) * (bottom - TOP)
   const at = (p: ChartPoint) => ({ x: x(p.date), y: y(p.value) })
 
@@ -88,12 +90,12 @@ export function LineChart({ series, label, today, height, unit }: {
     const text = several ? `${shorten(s.name)} ${kg(point.value)} ${u}` : `${kg(point.value)} ${u}`
     return { ...at(point), text, width: text.length * 8 + (several ? 20 : 0), color: colorOf(s), hollow: s.tone === 'muted' }
   }).sort((a, b) => a.y - b.y)
-  const labels = placeLabels(ends, lines, { left: LEFT, right: width, top: planned.length ? 20 : 0, bottom })
+  const labels = placeLabels(ends, lines, { left, right: width, top: planned.length ? 20 : 0, bottom })
 
   // The border between done and planned, with a word on each side.
   const lastDone = done.flatMap((s) => s.points.map((p) => p.date)).sort().at(-1)
   const border = today && planned.length && lastDone ? x([today, lastDone].sort().at(-1)!) : null
-  const plannedText = Math.min((border ?? LEFT) + 8, width - 56)
+  const plannedText = Math.min((border ?? left) + 8, width - 56)
   const doneText = Math.min((border ?? 0) - 8, plannedText - 10)
 
   /** What to show for a day: the lifts of that day, and with several people the latest lift of each until then. */
@@ -147,12 +149,12 @@ export function LineChart({ series, label, today, height, unit }: {
           <rect width={width} height={h} fill="transparent" />
           {ticks.map((v) => (
             <g key={v}>
-              <line x1={LEFT} x2={right} y1={y(v)} y2={y(v)} stroke="var(--line)" />
+              <line x1={left} x2={right} y1={y(v)} y2={y(v)} stroke="var(--line)" />
               <text x="0" y={y(v) + 5}>{kg(v)}</text>
             </g>
           ))}
           <text x="0" y="16">{u}</text>
-          {dateTicks(first, last, days ? LEFT : x(first) - 20, right).map((t) => <text key={t.x} x={t.x} y={h - 6}>{t.text}</text>)}
+          {dateTicks(first, last, days ? left : x(first) - 20, right).map((t) => <text key={t.x} x={t.x} y={h - 6}>{t.text}</text>)}
           {border !== null && (
             <>
               <rect x={border} y={TOP} width={right - border} height={bottom - TOP} fill="var(--soft)" opacity=".45" />
