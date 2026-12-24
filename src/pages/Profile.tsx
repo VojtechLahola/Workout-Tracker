@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Avatar } from '../components/Avatar'
 import { Icon } from '../components/Icon'
 import { useAction } from '../components/useAction'
 import { useApp } from '../data/app'
 import { monthName, todayKey } from '../lib/dates'
-import { initial, weightLabel } from '../lib/format'
+import { weightLabel } from '../lib/format'
 import { countWorkouts } from '../lib/progression'
 import { THEMES } from '../lib/theme'
 import { DeleteAccount } from './people/DeleteAccount'
 import { Field } from './people/Field'
 import { heaviestLifts } from './people/friendStats'
+import { PhotoButton } from './people/PhotoButton'
 import styles from './Profile.module.css'
 
 export default function Profile() {
@@ -17,11 +19,12 @@ export default function Profile() {
   return (
     <>
       <section className={`row ${styles.head}`}>
-        <span className={`avatar ${styles.me}`} aria-hidden="true">{initial(profile.name)}</span>
+        <Avatar of={profile} className={styles.me} />
         <div>
           <h1>{profile.name}</h1>
           <p className="muted">{profile.username}</p>
           <p className="muted">Member since {monthName(todayKey(new Date(profile.createdAt)), true)}</p>
+          <PhotoButton />
         </div>
       </section>
       <Summary />

@@ -1,0 +1,9 @@
+.links { display: flex; flex-wrap: wrap; gap: 0 20px }
+button.quiet { color: var(--muted) }
+.dialog { width: min(400px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 20px; overflow-y: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 20px }
+.dialog[open] { display: grid; gap: 16px }
+.dialog::backdrop { background: rgb(0 0 0 / .6) }
+.crop { width: min(260px, 100%); aspect-ratio: 1; justify-self: center; border-radius: 50%; cursor: grab; touch-action: none }
+.crop:active { cursor: grabbing }
+.zoom { display: flex; align-items: center; gap: 14px; font-weight: 600 }
+.zoom input { flex: 1; height: 44px; accent-color: var(--accent) }

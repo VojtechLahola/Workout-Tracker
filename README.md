@@ -10,7 +10,7 @@ see how much to lift each time, and watch your progress.
 - **Body weight and measurements:** private, with graphs
 - **Sharing:** send a workout as a link, so someone else can copy it
 - **Friends:** add people by username, compare best lifts, and see who trained this week
-- **Profile:** four color themes and a switch for what friends can see
+- **Profile:** your picture, four color themes and a switch for what friends can see
 
 ## How the weight is calculated
 

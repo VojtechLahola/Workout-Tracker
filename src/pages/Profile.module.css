@@ -1,5 +1,5 @@
 .head { gap: 16px }
-span.me { width: 64px; height: 64px; font-size: 26px }
+.head .me { width: 96px; height: 96px; font-size: 36px }
 .below { margin-top: 8px }
 /* The number of workouts, then the best lifts. Every number has its name below it, or next to it on a phone. */
 .summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 48px }
